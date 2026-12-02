@@ -1,10 +1,36 @@
+import logging
+from contextlib import asynccontextmanager
+
 from fastapi import Depends, FastAPI
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.db import get_db
+from app.config import settings
+from app.db import SessionLocal, get_db
+from app.routers import dev, projects, users
+from app.seed import seed_demo_data
 
-app = FastAPI(title="Turnip API", version="0.1.0")
+logger = logging.getLogger("uvicorn.error")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Runs once when the app starts (code before yield)."""
+    if settings.seed_demo_data:
+        with SessionLocal() as db:
+            if seed_demo_data(db):
+                logger.info("Seeded demo data into empty database")
+            else:
+                logger.info("Database not empty, skipping demo data")
+    yield
+
+
+app = FastAPI(title="Turnip API", version="0.1.0", lifespan=lifespan)
+
+app.include_router(projects.router)
+app.include_router(users.router)
+if settings.seed_demo_data:
+    app.include_router(dev.router)
 
 
 @app.get("/api/health")
