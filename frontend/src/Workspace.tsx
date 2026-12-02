@@ -1,0 +1,77 @@
+import './Workspace.css'
+
+type WorkspaceProps = {
+  onSignOut: () => void
+}
+
+export default function Workspace({ onSignOut }: WorkspaceProps) {
+  return (
+    <div className="workspace">
+      <header className="workspace-header">
+        <div className="workspace-header-inner">
+          <img
+            className="workspace-logo"
+            src="/turnip-logo.webp"
+            alt="Turnip"
+          />
+
+          <div className="workspace-account">
+            <span className="workspace-avatar" aria-hidden="true">E</span>
+            <span>Elise</span>
+            <button type="button" onClick={onSignOut}>
+              Sign out
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="workspace-main" aria-labelledby="workspace-title">
+        <h1 id="workspace-title">Report a deviation</h1>
+        <p className="workspace-intro">Choose how to start your report.</p>
+
+        <div className="workspace-actions">
+          <button
+            className="workspace-card workspace-card-primary"
+            type="button"
+            disabled
+          >
+            <span className="workspace-qr" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+              <span />
+            </span>
+            <span className="workspace-card-copy">
+              <strong>Scan QR code</strong>
+              <span>Scan the on-site QR code to fill in the location.</span>
+            </span>
+            <span aria-hidden="true">→</span>
+          </button>
+
+          <button
+            className="workspace-card workspace-card-primary"
+            type="button"
+            disabled
+          >
+            <span className="workspace-document" aria-hidden="true">≡</span>
+            <span className="workspace-card-copy">
+              <strong>Report without a QR code</strong>
+              <span>Enter the details manually.</span>
+            </span>
+            <span aria-hidden="true">→</span>
+          </button>
+        </div>
+
+        <p className="workspace-note">Reporting tools are shown for preview.</p>
+
+        <details className="workspace-reports">
+          <summary>My reports</summary>
+          <p className="workspace-report-row">
+            <span>Missing safety sign at the site entrance</span>
+            <span className="workspace-report-status">In progress</span>
+          </p>
+        </details>
+      </main>
+    </div>
+  )
+}
