@@ -270,7 +270,7 @@ export default function ManualReport({ onBack }: ManualReportProps) {
         <>
           <h2>Review report</h2>
 
-          <dl>
+          <dl className="manual-report-summary">
             <dt>Project</dt>
             <dd>{selectedProject?.name}</dd>
             <dt>Location</dt>
