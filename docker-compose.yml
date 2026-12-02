@@ -20,6 +20,9 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       SEED_DEMO_DATA: ${SEED_DEMO_DATA:-false}
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:-}   # required if SEED_DEMO_DATA=true
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in .env (long random string)}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}   # local dev runs on http://; use true behind HTTPS
     ports:
       - "8000:8000"
     volumes:
@@ -29,6 +32,21 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      target: dev   # Vite dev server; the Dockerfile's "prod" stage is for deployment
+    environment:
+      API_PROXY_TARGET: http://backend:8000   # Vite forwards /api/* here
+      VITE_USE_POLLING: "true"                 # file changes from Windows reach the container
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app      # live reload of your code
+      - /app/node_modules    # keep the image's node_modules (not your Windows one)
+    depends_on:
+      - backend
 
 volumes:
   db_data:

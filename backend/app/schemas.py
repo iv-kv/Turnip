@@ -1,7 +1,7 @@
 """Pydantic schemas: the shape of data the API sends and receives."""
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.models import UserRole
 
@@ -28,10 +28,10 @@ class DeviationCreate(BaseModel):
     """What the client sends to report a new deviation."""
 
     title: str = Field(min_length=1, max_length=200)
-    latitude: float = Field(ge=-90, le=90)
-    longitude: float = Field(ge=-180, le=180)
+    # Optional GPS point: send both or neither.
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
     project_id: int
-    reporter_id: int
 
     @field_validator("title")
     @classmethod
@@ -41,6 +41,12 @@ class DeviationCreate(BaseModel):
             raise ValueError("Title must not be blank")
         return value
 
+    @model_validator(mode="after")
+    def location_is_complete(self):
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValueError("Send both latitude and longitude, or neither")
+        return self
+
 
 class DeviationRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -48,8 +54,13 @@ class DeviationRead(BaseModel):
     id: int
     title: str
     photo_path: str | None
-    latitude: float
-    longitude: float
+    latitude: float | None
+    longitude: float | None
     project_id: int
     reporter_id: int
     created_at: datetime
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(min_length=1, max_length=320)
+    password: str = Field(min_length=1, max_length=72)  # bcrypt uses max 72 bytes

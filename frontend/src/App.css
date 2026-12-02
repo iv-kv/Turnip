@@ -310,3 +310,7 @@ body {
     display: none;
   }
 }
+.primary-button:disabled {
+  opacity: .7;
+  cursor: progress;
+}

@@ -3,10 +3,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
+from app.deps import require_admin
 from app.models import User
 from app.schemas import UserRead
 
-router = APIRouter(prefix="/api/users", tags=["users"])
+# User data (emails) is for admins only.
+router = APIRouter(prefix="/api/users", tags=["users"], dependencies=[Depends(require_admin)])
 
 
 @router.get("", response_model=list[UserRead])

@@ -1,10 +1,31 @@
+import { useEffect, useState } from 'react'
+import { getDeviations, type Deviation, type User } from './api'
 import './Workspace.css'
 
 type WorkspaceProps = {
+  user: User
   onSignOut: () => void
 }
 
-export default function Workspace({ onSignOut }: WorkspaceProps) {
+type ReportsState =
+  | { kind: 'loading' }
+  | { kind: 'error' }
+  | { kind: 'loaded'; deviations: Deviation[] }
+
+export default function Workspace({ user, onSignOut }: WorkspaceProps) {
+  const [reports, setReports] = useState<ReportsState>({ kind: 'loading' })
+
+  // Load the signed-in user's own reports from the API.
+  useEffect(() => {
+    let ignore = false // skip the update if the user changed before the answer came
+    getDeviations({ reporterId: user.id })
+      .then((deviations) => !ignore && setReports({ kind: 'loaded', deviations }))
+      .catch(() => !ignore && setReports({ kind: 'error' }))
+    return () => {
+      ignore = true
+    }
+  }, [user.id])
+
   return (
     <div className="workspace">
       <header className="workspace-header">
@@ -16,8 +37,10 @@ export default function Workspace({ onSignOut }: WorkspaceProps) {
           />
 
           <div className="workspace-account">
-            <span className="workspace-avatar" aria-hidden="true">E</span>
-            <span>Elise</span>
+            <span className="workspace-avatar" aria-hidden="true">
+              {user.name.charAt(0).toUpperCase()}
+            </span>
+            <span>{user.name}</span>
             <button type="button" onClick={onSignOut}>
               Sign out
             </button>
@@ -65,11 +88,31 @@ export default function Workspace({ onSignOut }: WorkspaceProps) {
         <p className="workspace-note">Reporting tools are shown for preview.</p>
 
         <details className="workspace-reports">
-          <summary>My reports</summary>
-          <p className="workspace-report-row">
-            <span>Missing safety sign at the site entrance</span>
-            <span className="workspace-report-status">In progress</span>
-          </p>
+          <summary>
+            My reports
+            {reports.kind === 'loaded' && ` (${reports.deviations.length})`}
+          </summary>
+
+          {reports.kind === 'loading' && (
+            <p className="workspace-report-empty">Loading your reports…</p>
+          )}
+          {reports.kind === 'error' && (
+            <p className="workspace-report-empty" role="alert">
+              Could not load your reports.
+            </p>
+          )}
+          {reports.kind === 'loaded' && reports.deviations.length === 0 && (
+            <p className="workspace-report-empty">You haven't reported anything yet.</p>
+          )}
+          {reports.kind === 'loaded' &&
+            reports.deviations.map((deviation) => (
+              <p className="workspace-report-row" key={deviation.id}>
+                <span>{deviation.title}</span>
+                <span className="workspace-report-status">
+                  {new Date(deviation.created_at).toLocaleDateString()}
+                </span>
+              </p>
+            ))}
         </details>
       </main>
     </div>
