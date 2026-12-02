@@ -1,28 +1,28 @@
 """Shared FastAPI dependencies: who is calling, and are they allowed to."""
 from fastapi import Depends, HTTPException, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.security import APIKeyCookie
 from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.models import User, UserRole
-from app.security import read_access_token
+from app.security import SESSION_COOKIE, read_access_token
 
-# Reads "Authorization: Bearer <token>". Also adds the "Authorize" button in /docs.
-bearer_scheme = HTTPBearer(auto_error=False)
+# Reads the login token from the HttpOnly session cookie (set by /api/auth/login).
+# Also shows the endpoints as protected in /docs.
+session_cookie = APIKeyCookie(name=SESSION_COOKIE, auto_error=False)
 
 
 def get_current_user(
-    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    token: str | None = Depends(session_cookie),
     db: Session = Depends(get_db),
 ) -> User:
-    """The signed-in user, or 401 if the token is missing, invalid or expired."""
-    user_id = read_access_token(credentials.credentials) if credentials else None
+    """The signed-in user, or 401 if the cookie is missing, invalid or expired."""
+    user_id = read_access_token(token) if token else None
     user = db.get(User, user_id) if user_id is not None else None
     if user is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Not signed in or session expired",
-            headers={"WWW-Authenticate": "Bearer"},
         )
     return user
 

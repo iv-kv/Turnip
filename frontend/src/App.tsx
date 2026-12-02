@@ -1,13 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import {
-  ApiError,
-  getMe,
-  getToken,
-  login,
-  logout,
-  setUnauthorizedHandler,
-  type User,
-} from './api'
+import { ApiError, getMe, login, logout, setUnauthorizedHandler, type User } from './api'
 import Workspace from './Workspace'
 import './App.css'
 
@@ -25,17 +17,16 @@ function App() {
   const [status, setStatus] = useState('')
   const [user, setUser] = useState<User | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
-  // True while we check a token saved from an earlier visit.
-  const [isRestoring, setIsRestoring] = useState(() => getToken() !== null)
+  // True while we check whether the browser still has a valid session cookie.
+  const [isRestoring, setIsRestoring] = useState(true)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const shouldMoveFocus = useRef(false)
 
-  // On page load: if a token was saved, ask the API who it belongs to.
+  // On page load: ask the API if we're still signed in (cookie from an earlier visit).
   useEffect(() => {
-    if (!getToken()) return
     getMe()
       .then(setUser)
-      .catch(() => logout()) // invalid/expired token: show sign-in
+      .catch(() => {}) // 401 = not signed in: show the welcome screen
       .finally(() => setIsRestoring(false))
   }, [])
 
@@ -90,7 +81,7 @@ function App() {
       <Workspace
         user={user}
         onSignOut={() => {
-          logout()
+          logout().catch(() => {}) // cookie expires on its own if this fails
           setUser(null)
           openView('welcome')
         }}

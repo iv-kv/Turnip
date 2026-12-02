@@ -32,29 +32,12 @@ export class ApiError extends Error {
   }
 }
 
-// --- Login token (JWT) ---
-// Kept in localStorage so a page reload doesn't sign the user out.
+// --- Session ---
+// The login token lives in an HttpOnly cookie set by the backend. JavaScript
+// can't read it (so injected scripts can't steal it); the browser sends it
+// automatically on every /api request, since the API is on the same origin.
 
-const TOKEN_KEY = 'turnip.token'
-
-export function getToken(): string | null {
-  try {
-    return localStorage.getItem(TOKEN_KEY)
-  } catch {
-    return null // storage blocked (e.g. private mode): user just signs in again
-  }
-}
-
-function setToken(token: string | null) {
-  try {
-    if (token) localStorage.setItem(TOKEN_KEY, token)
-    else localStorage.removeItem(TOKEN_KEY)
-  } catch {
-    // ignore: see getToken
-  }
-}
-
-// Called when the API says the token is missing/expired (401), so the app
+// Called when the API says the session is missing/expired (401), so the app
 // can return to the sign-in screen. Set by App.
 let onUnauthorized: () => void = () => {}
 
@@ -62,18 +45,16 @@ export function setUnauthorizedHandler(handler: () => void) {
   onUnauthorized = handler
 }
 
+// These answer 401 as a normal result (wrong password / not signed in yet),
+// not as "your session expired".
+const NO_SESSION_EXPECTED = ['/api/auth/login', '/api/auth/me']
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const token = getToken()
   const response = await fetch(path, {
     ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...init?.headers,
-    },
+    headers: { 'Content-Type': 'application/json', ...init?.headers },
   })
-  if (response.status === 401 && token) {
-    setToken(null)
+  if (response.status === 401 && !NO_SESSION_EXPECTED.includes(path)) {
     onUnauthorized()
   }
   if (!response.ok) {
@@ -81,26 +62,24 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const detail = typeof body?.detail === 'string' ? body.detail : response.statusText
     throw new ApiError(response.status, detail)
   }
+  if (response.status === 204) return undefined as T
   return response.json() as Promise<T>
 }
 
-type LoginResponse = { access_token: string; token_type: string; user: User }
-
-/** Sign in: stores the token and returns the user. */
-export async function login(email: string, password: string): Promise<User> {
-  const result = await request<LoginResponse>('/api/auth/login', {
+/** Sign in: the backend sets the session cookie. Returns the user. */
+export function login(email: string, password: string): Promise<User> {
+  return request<User>('/api/auth/login', {
     method: 'POST',
     body: JSON.stringify({ email, password }),
   })
-  setToken(result.access_token)
-  return result.user
 }
 
-export function logout() {
-  setToken(null)
+/** Sign out: the backend removes the session cookie. */
+export function logout(): Promise<void> {
+  return request<void>('/api/auth/logout', { method: 'POST' })
 }
 
-/** The user the stored token belongs to (used to restore a session on reload). */
+/** The signed-in user, if the browser has a valid session cookie (401 if not). */
 export function getMe(): Promise<User> {
   return request<User>('/api/auth/me')
 }

@@ -8,6 +8,9 @@ from app.config import settings
 
 JWT_ALGORITHM = "HS256"
 
+# Name of the HttpOnly cookie that carries the login token.
+SESSION_COOKIE = "turnip_session"
+
 
 # --- Passwords: plain passwords are never stored ---
 

@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     jwt_secret_key: str
     # How long a login lasts before the user must sign in again (8 h = a workday).
     jwt_expire_minutes: int = 480
+    # Send the login cookie only over HTTPS. Set false for local http:// dev.
+    cookie_secure: bool = True
 
     @model_validator(mode="after")
     def demo_password_required_for_seeding(self):
