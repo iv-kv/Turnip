@@ -90,3 +90,13 @@ export function getDeviations(filter: { reporterId?: number } = {}): Promise<Dev
   const query = params.toString()
   return request<Deviation[]>(`/api/deviations${query ? `?${query}` : ''}`)
 }
+
+export type Project = {
+  id: number
+  name: string
+  created_at: string
+}
+
+export function getProjects(): Promise<Project[]> {
+  return request<Project[]>('/api/projects')
+}

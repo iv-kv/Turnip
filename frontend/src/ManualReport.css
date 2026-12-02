@@ -1,0 +1,63 @@
+.manual-report h2 {
+  margin: 24px 0 8px;
+}
+
+.manual-report .login-form {
+  gap: 20px;
+}
+
+.manual-report .login-field :is(select, input, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 54px;
+  padding: 0 14px;
+  border: 1px solid #a7b2a9;
+  border-radius: 10px;
+  background: #fff;
+  color: #1e2822;
+  font: inherit;
+  font-size: 1rem;
+}
+
+.manual-report .login-field textarea {
+  min-height: 120px;
+  padding-block: 12px;
+  resize: vertical;
+}
+
+.manual-report .primary-button {
+  min-height: 54px;
+  background: #365747;
+  color: #fff;
+}
+
+.manual-report .primary-button:enabled:hover {
+  background: #244235;
+}
+
+.manual-report .text-button {
+  color: #365747;
+}
+
+.manual-report :is(select, input, textarea, button):focus-visible {
+  outline: 2px solid #365747;
+  outline-offset: 3px;
+}
+
+.manual-report .manual-report-voice {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  gap: 12px;
+  min-height: 160px;
+  padding: 24px 16px;
+  border: 1px solid #cbd6c9;
+  border-radius: 16px;
+  background: #faf8f4;
+  color: #4e5b53;
+  text-align: center;
+}
+
+.manual-report .manual-report-voice p {
+  margin: 0;
+}
