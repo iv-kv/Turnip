@@ -53,3 +53,8 @@ class DeviationRead(BaseModel):
     project_id: int
     reporter_id: int
     created_at: datetime
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(min_length=1, max_length=320)
+    password: str = Field(min_length=1, max_length=72)  # bcrypt uses max 72 bytes

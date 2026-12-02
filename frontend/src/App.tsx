@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { ApiError, login, type User } from './api'
 import Workspace from './Workspace'
 import './App.css'
 
@@ -14,7 +15,8 @@ type View = keyof typeof headings
 function App() {
   const [view, setView] = useState<View>('welcome')
   const [status, setStatus] = useState('')
-  const [isSignedIn, setIsSignedIn] = useState(false)
+  const [user, setUser] = useState<User | null>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const shouldMoveFocus = useRef(false)
 
@@ -31,11 +33,31 @@ function App() {
     setView(nextView)
   }
 
-  if (isSignedIn) {
+  async function handleSignIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const fields = new FormData(event.currentTarget)
+
+    setIsSubmitting(true)
+    setStatus('')
+    try {
+      setUser(await login(String(fields.get('email')), String(fields.get('password'))))
+    } catch (error) {
+      setStatus(
+        error instanceof ApiError && error.status === 401
+          ? 'Incorrect email or password.'
+          : 'Could not reach the server. Please try again.',
+      )
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  if (user) {
     return (
       <Workspace
+        user={user}
         onSignOut={() => {
-          setIsSignedIn(false)
+          setUser(null)
           openView('welcome')
         }}
       />
@@ -81,20 +103,7 @@ function App() {
             <form
               className="login-form"
               onChange={() => setStatus('')}
-              onSubmit={(event) => {
-                event.preventDefault()
-                const fields = new FormData(event.currentTarget)
-
-                if (
-                  fields.get('email') === 'elise@example.com' &&
-                  fields.get('password') === 'demo123'
-                ) {
-                  setIsSignedIn(true)
-                  return
-                }
-
-                setStatus('Incorrect email or password.')
-              }}
+              onSubmit={handleSignIn}
             >
               <div className="login-field">
                 <label htmlFor="email">Email</label>
@@ -126,8 +135,8 @@ function App() {
                 </button>
               </div>
 
-              <button className="primary-button" type="submit">
-                Sign in
+              <button className="primary-button" type="submit" disabled={isSubmitting}>
+                {isSubmitting ? 'Signing in…' : 'Sign in'}
               </button>
               <p className="login-status" role="status">
                 {status}

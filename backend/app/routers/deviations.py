@@ -25,11 +25,17 @@ def create_deviation(data: DeviationCreate, db: Session = Depends(get_db)):
 
 
 @router.get("", response_model=list[DeviationRead])
-def list_deviations(project_id: int | None = None, db: Session = Depends(get_db)):
-    """All deviations, newest first. Use ?project_id=1 to filter by project."""
+def list_deviations(
+    project_id: int | None = None,
+    reporter_id: int | None = None,
+    db: Session = Depends(get_db),
+):
+    """All deviations, newest first. Filter with ?project_id=1 and/or ?reporter_id=2."""
     query = select(Deviation).order_by(Deviation.created_at.desc(), Deviation.id.desc())
     if project_id is not None:
         query = query.where(Deviation.project_id == project_id)
+    if reporter_id is not None:
+        query = query.where(Deviation.reporter_id == reporter_id)
     return db.scalars(query).all()
 
 

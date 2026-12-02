@@ -2,7 +2,9 @@
 from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.models import Deviation, Project, User, UserRole
+from app.security import hash_password
 
 DEMO_PROJECTS = ["Fornebu school", "Bjørvika tower", "Lysaker bridge"]
 
@@ -41,8 +43,10 @@ def seed_demo_data(db: Session) -> bool:
         return False
 
     projects = {name: Project(name=name) for name in DEMO_PROJECTS}
+    # All demo users share one password (from .env), hashed once.
+    password_hash = hash_password(settings.demo_user_password)
     users = {
-        email: User(name=name, email=email, role=role)
+        email: User(name=name, email=email, role=role, password_hash=password_hash)
         for name, email, role in DEMO_USERS
     }
     db.add_all([*projects.values(), *users.values()])

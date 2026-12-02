@@ -207,3 +207,7 @@
   color: #583451;
   font-size: .8125rem;
 }
+.workspace-report-empty {
+  margin: 12px 0 0;
+  color: #5b6f63;
+}
