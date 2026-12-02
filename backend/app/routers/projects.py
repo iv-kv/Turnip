@@ -3,10 +3,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
+from app.deps import get_current_user
 from app.models import Project
 from app.schemas import ProjectRead
 
-router = APIRouter(prefix="/api/projects", tags=["projects"])
+# Every endpoint here needs a signed-in user.
+router = APIRouter(
+    prefix="/api/projects", tags=["projects"], dependencies=[Depends(get_current_user)]
+)
 
 
 @router.get("", response_model=list[ProjectRead])

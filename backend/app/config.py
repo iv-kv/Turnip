@@ -17,6 +17,11 @@ class Settings(BaseSettings):
     # Password given to every demo user (stored hashed). Required when seeding.
     demo_user_password: str | None = None
 
+    # Secret used to sign login tokens (JWT). Required: long random string.
+    jwt_secret_key: str
+    # How long a login lasts before the user must sign in again (8 h = a workday).
+    jwt_expire_minutes: int = 480
+
     @model_validator(mode="after")
     def demo_password_required_for_seeding(self):
         if self.seed_demo_data and not self.demo_user_password:

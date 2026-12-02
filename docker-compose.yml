@@ -21,6 +21,7 @@ services:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       SEED_DEMO_DATA: ${SEED_DEMO_DATA:-false}
       DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:-}   # required if SEED_DEMO_DATA=true
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in .env (long random string)}
     ports:
       - "8000:8000"
     volumes:

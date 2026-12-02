@@ -32,11 +32,50 @@ export class ApiError extends Error {
   }
 }
 
+// --- Login token (JWT) ---
+// Kept in localStorage so a page reload doesn't sign the user out.
+
+const TOKEN_KEY = 'turnip.token'
+
+export function getToken(): string | null {
+  try {
+    return localStorage.getItem(TOKEN_KEY)
+  } catch {
+    return null // storage blocked (e.g. private mode): user just signs in again
+  }
+}
+
+function setToken(token: string | null) {
+  try {
+    if (token) localStorage.setItem(TOKEN_KEY, token)
+    else localStorage.removeItem(TOKEN_KEY)
+  } catch {
+    // ignore: see getToken
+  }
+}
+
+// Called when the API says the token is missing/expired (401), so the app
+// can return to the sign-in screen. Set by App.
+let onUnauthorized: () => void = () => {}
+
+export function setUnauthorizedHandler(handler: () => void) {
+  onUnauthorized = handler
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = getToken()
   const response = await fetch(path, {
     ...init,
-    headers: { 'Content-Type': 'application/json', ...init?.headers },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...init?.headers,
+    },
   })
+  if (response.status === 401 && token) {
+    setToken(null)
+    onUnauthorized()
+  }
   if (!response.ok) {
     const body = await response.json().catch(() => null)
     const detail = typeof body?.detail === 'string' ? body.detail : response.statusText
@@ -45,11 +84,25 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json() as Promise<T>
 }
 
-export function login(email: string, password: string): Promise<User> {
-  return request<User>('/api/auth/login', {
+type LoginResponse = { access_token: string; token_type: string; user: User }
+
+/** Sign in: stores the token and returns the user. */
+export async function login(email: string, password: string): Promise<User> {
+  const result = await request<LoginResponse>('/api/auth/login', {
     method: 'POST',
     body: JSON.stringify({ email, password }),
   })
+  setToken(result.access_token)
+  return result.user
+}
+
+export function logout() {
+  setToken(null)
+}
+
+/** The user the stored token belongs to (used to restore a session on reload). */
+export function getMe(): Promise<User> {
+  return request<User>('/api/auth/me')
 }
 
 export function getDeviations(filter: { reporterId?: number } = {}): Promise<Deviation[]> {

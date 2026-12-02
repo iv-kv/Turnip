@@ -31,7 +31,6 @@ class DeviationCreate(BaseModel):
     latitude: float = Field(ge=-90, le=90)
     longitude: float = Field(ge=-180, le=180)
     project_id: int
-    reporter_id: int
 
     @field_validator("title")
     @classmethod
@@ -58,3 +57,9 @@ class DeviationRead(BaseModel):
 class LoginRequest(BaseModel):
     email: str = Field(min_length=1, max_length=320)
     password: str = Field(min_length=1, max_length=72)  # bcrypt uses max 72 bytes
+
+
+class LoginResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: UserRead
