@@ -15,8 +15,8 @@ export type Deviation = {
   id: number
   title: string
   photo_path: string | null
-  latitude: number
-  longitude: number
+  latitude: number | null
+  longitude: number | null
   project_id: number
   reporter_id: number
   created_at: string

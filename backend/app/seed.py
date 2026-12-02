@@ -17,13 +17,15 @@ DEMO_USERS = [
     ("Emil Olsen", "emil@turnip.test", UserRole.ENGINEER),
 ]
 
-# (title, latitude, longitude, project name, reporter email) — points near each site
+# (title, latitude, longitude, project name, reporter email) — points near each site.
+# Location is optional: the last one has none.
 DEMO_DEVIATIONS = [
     ("Crack in foundation wall", 59.8961, 10.6268, "Fornebu school", "ola@turnip.test"),
     ("Missing railing on scaffold", 59.8958, 10.6275, "Fornebu school", "ingrid@turnip.test"),
     ("Wrong rebar spacing in slab", 59.9072, 10.7561, "Bjørvika tower", "lars@turnip.test"),
     ("Water leak in basement", 59.9069, 10.7556, "Bjørvika tower", "ola@turnip.test"),
     ("Damaged expansion joint", 59.9118, 10.6382, "Lysaker bridge", "sofie@turnip.test"),
+    ("Paint damage in stairwell", None, None, "Lysaker bridge", "emil@turnip.test"),
 ]
 
 

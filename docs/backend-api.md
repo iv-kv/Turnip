@@ -30,8 +30,8 @@ All demo users share the password from `DEMO_USER_PASSWORD` in `.env`.
 | sofie@turnip.test | Sofie Larsen | engineer |
 | emil@turnip.test | Emil Olsen | engineer |
 
-Demo projects: Fornebu school, Bjørvika tower, Lysaker bridge. Five demo deviations
-spread across them.
+Demo projects: Fornebu school, Bjørvika tower, Lysaker bridge. Six demo deviations
+spread across them (one without a location).
 
 ## Calling the API from the frontend
 
@@ -82,9 +82,13 @@ spread across them.
 | Field | Rules |
 |---|---|
 | `title` | Required, 1–200 characters, not only spaces (spaces around it are trimmed) |
-| `latitude` | Required, −90 to 90 (decimal degrees, from `navigator.geolocation`) |
-| `longitude` | Required, −180 to 180 |
+| `latitude` | Optional, −90 to 90 (decimal degrees, from `navigator.geolocation`) |
+| `longitude` | Optional, −180 to 180 |
 | `project_id` | Required, must be an existing project (else 404 `Project not found`) |
+
+**Location is optional, but as a pair:** send both `latitude` and `longitude`, or leave
+both out (e.g. the user denied GPS). Only one of them → 422. Without location, both are
+`null` in responses.
 
 Photo upload is **not built yet**: `photo_path` is always `null` for now.
 
@@ -113,8 +117,8 @@ Photo upload is **not built yet**: `photo_path` is always `null` for now.
 | `id` | number | |
 | `title` | text, max 200 | |
 | `photo_path` | text or `null` | Photo upload coming later |
-| `latitude` | number | −90 to 90 |
-| `longitude` | number | −180 to 180 |
+| `latitude` | number or `null` | −90 to 90. Both set or both `null` |
+| `longitude` | number or `null` | −180 to 180 |
 | `project_id` | number | → projects |
 | `reporter_id` | number | → users (who reported it) |
 | `created_at` | date-time | Set automatically. ISO string in JSON, e.g. `2026-12-02T09:20:30Z` |

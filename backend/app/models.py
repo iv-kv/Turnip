@@ -66,15 +66,18 @@ class Deviation(Base):
     __table_args__ = (
         CheckConstraint("latitude BETWEEN -90 AND 90", name="latitude_range"),
         CheckConstraint("longitude BETWEEN -180 AND 180", name="longitude_range"),
+        # Location is optional, but latitude and longitude come as a pair.
+        CheckConstraint("(latitude IS NULL) = (longitude IS NULL)", name="location_complete"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     title: Mapped[str] = mapped_column(String(200))
     # Path/key of the stored image file. Nullable until photo upload is built.
     photo_path: Mapped[str | None] = mapped_column(String(500))
-    # GPS point in WGS84 decimal degrees (what the browser Geolocation API gives).
-    latitude: Mapped[float] = mapped_column(Float)
-    longitude: Mapped[float] = mapped_column(Float)
+    # Optional GPS point in WGS84 decimal degrees (from the browser Geolocation API).
+    # Both set or both NULL.
+    latitude: Mapped[float | None] = mapped_column(Float)
+    longitude: Mapped[float | None] = mapped_column(Float)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
     reporter_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     created_at: Mapped[datetime] = mapped_column(
