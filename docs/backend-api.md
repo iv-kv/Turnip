@@ -14,6 +14,9 @@ details (every field, try requests live): **http://localhost:8000/docs**
 Frontend code changes reload automatically. With `SEED_DEMO_DATA=true` an empty
 database gets demo data (below).
 
+**Added or updated an npm package** (`package.json` changed)? Rebuild the frontend and
+refresh its `node_modules`: `docker compose up -d --build -V frontend`
+
 ## Demo accounts
 
 All demo users share the password from `DEMO_USER_PASSWORD` in `.env`.

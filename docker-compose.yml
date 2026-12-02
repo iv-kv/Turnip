@@ -34,17 +34,17 @@ services:
         condition: service_healthy
 
   frontend:
-    image: node:22-alpine
-    working_dir: /app
+    build:
+      context: ./frontend
+      target: dev   # Vite dev server; the Dockerfile's "prod" stage is for deployment
     environment:
       API_PROXY_TARGET: http://backend:8000   # Vite forwards /api/* here
       VITE_USE_POLLING: "true"                 # file changes from Windows reach the container
     ports:
       - "5173:5173"
     volumes:
-      - ./frontend:/app
-      - /app/node_modules   # keep the container's own node_modules (Linux build)
-    command: sh -c "npm ci && npm run dev -- --host 0.0.0.0"
+      - ./frontend:/app      # live reload of your code
+      - /app/node_modules    # keep the image's node_modules (not your Windows one)
     depends_on:
       - backend
 

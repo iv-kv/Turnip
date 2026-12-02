@@ -1,0 +1,8 @@
+# Not needed in the image (dependencies are installed inside it)
+node_modules
+dist
+*.log
+.vscode
+.idea
+Dockerfile
+.dockerignore
