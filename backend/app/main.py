@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.db import SessionLocal, get_db
-from app.routers import dev, projects, users
+from app.routers import dev, deviations, projects, users
 from app.seed import seed_demo_data
 
 logger = logging.getLogger("uvicorn.error")
@@ -29,6 +29,7 @@ app = FastAPI(title="Turnip API", version="0.1.0", lifespan=lifespan)
 
 app.include_router(projects.router)
 app.include_router(users.router)
+app.include_router(deviations.router)
 if settings.seed_demo_data:
     app.include_router(dev.router)
 

@@ -2,7 +2,7 @@
 from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
-from app.models import Project, User, UserRole
+from app.models import Deviation, Project, User, UserRole
 
 DEMO_PROJECTS = ["Fornebu school", "Bjørvika tower", "Lysaker bridge"]
 
@@ -15,6 +15,15 @@ DEMO_USERS = [
     ("Emil Olsen", "emil@turnip.test", UserRole.ENGINEER),
 ]
 
+# (title, latitude, longitude, project name, reporter email) — points near each site
+DEMO_DEVIATIONS = [
+    ("Crack in foundation wall", 59.8961, 10.6268, "Fornebu school", "ola@turnip.test"),
+    ("Missing railing on scaffold", 59.8958, 10.6275, "Fornebu school", "ingrid@turnip.test"),
+    ("Wrong rebar spacing in slab", 59.9072, 10.7561, "Bjørvika tower", "lars@turnip.test"),
+    ("Water leak in basement", 59.9069, 10.7556, "Bjørvika tower", "ola@turnip.test"),
+    ("Damaged expansion joint", 59.9118, 10.6382, "Lysaker bridge", "sofie@turnip.test"),
+]
+
 
 def db_is_empty(db: Session) -> bool:
     """True if there are no projects and no users yet."""
@@ -24,11 +33,28 @@ def db_is_empty(db: Session) -> bool:
 
 
 def seed_demo_data(db: Session) -> bool:
-    """Insert demo projects and users if the DB is empty. Returns True if it seeded."""
+    """Insert demo projects, users and deviations if the DB is empty.
+
+    Returns True if it seeded.
+    """
     if not db_is_empty(db):
         return False
 
-    db.add_all(Project(name=name) for name in DEMO_PROJECTS)
-    db.add_all(User(name=name, email=email, role=role) for name, email, role in DEMO_USERS)
+    projects = {name: Project(name=name) for name in DEMO_PROJECTS}
+    users = {
+        email: User(name=name, email=email, role=role)
+        for name, email, role in DEMO_USERS
+    }
+    db.add_all([*projects.values(), *users.values()])
+    db.add_all(
+        Deviation(
+            title=title,
+            latitude=lat,
+            longitude=lon,
+            project=projects[project],
+            reporter=users[reporter],
+        )
+        for title, lat, lon, project, reporter in DEMO_DEVIATIONS
+    )
     db.commit()
     return True
