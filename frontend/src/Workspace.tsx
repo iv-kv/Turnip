@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getDeviations, type Deviation, type User } from './api'
 import './Workspace.css'
 
@@ -14,13 +14,15 @@ type ReportsState =
 
 export default function Workspace({ user, onSignOut }: WorkspaceProps) {
   const [reports, setReports] = useState<ReportsState>({ kind: 'loading' })
+  const profileDialog = useRef<HTMLDialogElement>(null)
 
   // Load the signed-in user's own reports from the API.
   useEffect(() => {
-    let ignore = false // skip the update if the user changed before the answer came
+    let ignore = false
     getDeviations({ reporterId: user.id })
       .then((deviations) => !ignore && setReports({ kind: 'loaded', deviations }))
       .catch(() => !ignore && setReports({ kind: 'error' }))
+
     return () => {
       ignore = true
     }
@@ -37,16 +39,62 @@ export default function Workspace({ user, onSignOut }: WorkspaceProps) {
           />
 
           <div className="workspace-account">
-            <span className="workspace-avatar" aria-hidden="true">
-              {user.name.charAt(0).toUpperCase()}
-            </span>
-            <span>{user.name}</span>
+            <button
+              className="workspace-profile-trigger"
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => profileDialog.current?.showModal()}
+            >
+              <span className="profile-avatar" aria-hidden="true">👨🏻</span>
+              <span>{user.name}</span>
+            </button>
+
             <button type="button" onClick={onSignOut}>
               Sign out
             </button>
           </div>
         </div>
       </header>
+
+      <dialog
+        ref={profileDialog}
+        className="profile-dialog"
+        aria-labelledby="profile-title"
+      >
+        <form method="dialog" className="profile-close">
+          <button type="submit" className="text-button" autoFocus>
+            Close
+          </button>
+        </form>
+
+        <div className="profile-avatar profile-avatar-large" aria-hidden="true">
+          👨🏻
+        </div>
+
+        <h2 id="profile-title">{user.name}</h2>
+
+        <dl className="profile-info">
+          <dt>Company</dt>
+          <dd>Nordvik Bygg</dd>
+
+          <dt>Work email</dt>
+          <dd>{user.email}</dd>
+
+          <dt>Role</dt>
+          <dd>{user.role === 'admin' ? 'Admin' : 'Engineer'}</dd>
+        </dl>
+
+        <button
+          className="profile-logout"
+          type="button"
+          onClick={() => {
+            profileDialog.current?.close()
+            onSignOut()
+          }}
+        >
+          Log out
+        </button>
+      </dialog>
 
       <main className="workspace-main" aria-labelledby="workspace-title">
         <h1 id="workspace-title">Report a deviation</h1>
@@ -102,7 +150,9 @@ export default function Workspace({ user, onSignOut }: WorkspaceProps) {
             </p>
           )}
           {reports.kind === 'loaded' && reports.deviations.length === 0 && (
-            <p className="workspace-report-empty">You haven't reported anything yet.</p>
+            <p className="workspace-report-empty">
+              You haven't reported anything yet.
+            </p>
           )}
           {reports.kind === 'loaded' &&
             reports.deviations.map((deviation) => (
