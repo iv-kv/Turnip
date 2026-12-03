@@ -1,9 +1,16 @@
 """Pydantic schemas: the shape of data the API sends and receives."""
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    computed_field,
+    field_validator,
+    model_validator,
+)
 
-from app.models import UserRole
+from app.models import AttachmentKind, UserRole
 
 
 class ProjectRead(BaseModel):
@@ -48,17 +55,35 @@ class DeviationCreate(BaseModel):
         return self
 
 
+class AttachmentRead(BaseModel):
+    """A photo or voice note. Fetch the file itself from `url`."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    deviation_id: int
+    kind: AttachmentKind
+    content_type: str
+    size_bytes: int
+    created_at: datetime
+
+    @computed_field
+    @property
+    def url(self) -> str:
+        return f"/api/attachments/{self.id}/file"
+
+
 class DeviationRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
     title: str
-    photo_path: str | None
     latitude: float | None
     longitude: float | None
     project_id: int
     reporter_id: int
     created_at: datetime
+    attachments: list[AttachmentRead]
 
 
 class LoginRequest(BaseModel):

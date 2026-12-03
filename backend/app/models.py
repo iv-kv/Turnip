@@ -1,7 +1,16 @@
 import enum
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, Enum, Float, ForeignKey, String, func
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    Enum,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -60,7 +69,7 @@ class User(Base):
 
 
 class Deviation(Base):
-    """A deviation reported from the field, with a photo and GPS position."""
+    """A deviation reported from the field, with optional GPS position and attachments."""
 
     __tablename__ = "deviations"
     __table_args__ = (
@@ -72,8 +81,6 @@ class Deviation(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     title: Mapped[str] = mapped_column(String(200))
-    # Path/key of the stored image file. Nullable until photo upload is built.
-    photo_path: Mapped[str | None] = mapped_column(String(500))
     # Optional GPS point in WGS84 decimal degrees (from the browser Geolocation API).
     # Both set or both NULL.
     latitude: Mapped[float | None] = mapped_column(Float)
@@ -86,3 +93,51 @@ class Deviation(Base):
 
     project: Mapped[Project] = relationship(back_populates="deviations")
     reporter: Mapped[User] = relationship(back_populates="reported_deviations")
+    # Photos and voice notes, oldest first. Rows are removed with the deviation
+    # (ON DELETE CASCADE); the files themselves are deleted via the storage module.
+    attachments: Mapped[list["Attachment"]] = relationship(
+        back_populates="deviation",
+        order_by="Attachment.id",
+        passive_deletes=True,
+    )
+
+
+class AttachmentKind(str, enum.Enum):
+    """What kind of file an attachment is."""
+
+    PHOTO = "photo"
+    AUDIO = "audio"  # a voice note
+
+
+class Attachment(Base):
+    """A photo or voice note on a deviation. The file lives in S3 storage;
+    this row only stores where it is and what it is."""
+
+    __tablename__ = "attachments"
+    __table_args__ = (
+        CheckConstraint("size_bytes > 0", name="size_positive"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    deviation_id: Mapped[int] = mapped_column(
+        ForeignKey("deviations.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[AttachmentKind] = mapped_column(
+        Enum(
+            AttachmentKind,
+            name="kind",
+            native_enum=False,  # stored as VARCHAR, like users.role
+            create_constraint=True,
+            length=10,
+            values_callable=lambda kinds: [k.value for k in kinds],
+        )
+    )
+    # Object key in the bucket, e.g. "deviations/12/3f2a...c1.jpg". Never the user's filename.
+    storage_key: Mapped[str] = mapped_column(String(500), unique=True)
+    content_type: Mapped[str] = mapped_column(String(100))  # e.g. "image/jpeg", "audio/webm"
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+    deviation: Mapped[Deviation] = relationship(back_populates="attachments")

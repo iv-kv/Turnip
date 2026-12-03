@@ -24,6 +24,16 @@ class Settings(BaseSettings):
     # Send the login cookie only over HTTPS. Set false for local http:// dev.
     cookie_secure: bool = True
 
+    # File storage (photos, voice notes) in an S3-compatible bucket.
+    # Locally the RustFS container; in production any S3 service (AWS, Cloudflare R2...).
+    # Endpoint URL: None means real AWS S3.
+    s3_endpoint_url: str | None = None
+    # Required: access keys for the storage service.
+    s3_access_key: str
+    s3_secret_key: str
+    s3_bucket: str = "turnip-attachments"
+    s3_region: str = "us-east-1"
+
     @model_validator(mode="after")
     def demo_password_required_for_seeding(self):
         if self.seed_demo_data and not self.demo_user_password:
