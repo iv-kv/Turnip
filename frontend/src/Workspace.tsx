@@ -99,6 +99,7 @@ export default function Workspace({ user, onSignOut }: WorkspaceProps) {
   }, [view])
 
   const firstName = user.name.trim().split(/\s+/)[0]
+  const initial = user.name.trim().charAt(0).toUpperCase()
   const query = search.trim().toLowerCase()
   const matchingSolutions = exampleSolutions.filter((solution) =>
     [solution.title, solution.location, solution.resolution ?? '']
@@ -142,7 +143,7 @@ export default function Workspace({ user, onSignOut }: WorkspaceProps) {
               aria-haspopup="dialog"
               onClick={() => profileDialog.current?.showModal()}
             >
-              <span className="profile-avatar" aria-hidden="true">👨🏻</span>
+              <span className="profile-avatar" aria-hidden="true">{initial}</span>
               <span>{user.name}</span>
             </button>
 
@@ -165,14 +166,12 @@ export default function Workspace({ user, onSignOut }: WorkspaceProps) {
         </form>
 
         <div className="profile-avatar profile-avatar-large" aria-hidden="true">
-          👨🏻
+          {initial}
         </div>
 
         <h2 id="profile-title">{user.name}</h2>
 
         <dl className="profile-info">
-          <dt>Company</dt>
-          <dd>Nordvik Bygg</dd>
           <dt>Work email</dt>
           <dd>{user.email}</dd>
           <dt>Role</dt>

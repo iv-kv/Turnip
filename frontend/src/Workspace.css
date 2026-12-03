@@ -228,14 +228,16 @@
   flex-shrink: 0;
   border-radius: 50%;
   background: #dfe9e2;
-  font-size: 20px;
+  color: #294638;
+  font-size: 16px;
+  font-weight: 700;
 }
 
 .profile-avatar-large {
   width: 76px;
   height: 76px;
   margin: 0 auto 12px;
-  font-size: 44px;
+  font-size: 32px;
 }
 
 .profile-dialog {

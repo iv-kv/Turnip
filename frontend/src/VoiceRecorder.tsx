@@ -5,13 +5,32 @@ type VoiceRecorderProps = {
   onRecordingChange: (recording: Blob | null) => void
 }
 
+// Plays a recorded Blob. The temporary object URL is set straight on the
+// <audio> element and freed again when the recording changes or the player unmounts.
+function VoicePlayback({ recording }: { recording: Blob }) {
+  const audioRef = useRef<HTMLAudioElement>(null)
+
+  useEffect(() => {
+    const audio = audioRef.current
+    if (!audio) return
+
+    const url = URL.createObjectURL(recording)
+    audio.src = url
+    return () => {
+      audio.removeAttribute('src')
+      URL.revokeObjectURL(url)
+    }
+  }, [recording])
+
+  return <audio ref={audioRef} controls aria-label="Play your voice note" />
+}
+
 export default function VoiceRecorder({
   recording,
   onRecordingChange,
 }: VoiceRecorderProps) {
   const [phase, setPhase] = useState<'idle' | 'starting' | 'recording' | 'stopping'>('idle')
   const [error, setError] = useState('')
-  const [playbackUrl, setPlaybackUrl] = useState('')
   const recorderRef = useRef<MediaRecorder | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const activeAttempt = useRef<AbortController | null>(null)
@@ -24,14 +43,6 @@ export default function VoiceRecorder({
       streamRef.current?.getTracks().forEach((track) => track.stop())
     }
   }, [])
-
-  useEffect(() => {
-    if (!recording) return
-
-    const url = URL.createObjectURL(recording)
-    setPlaybackUrl(url)
-    return () => URL.revokeObjectURL(url)
-  }, [recording])
 
   async function startRecording() {
     if (activeAttempt.current) return
@@ -111,9 +122,7 @@ export default function VoiceRecorder({
         {phase === 'idle' && (recording ? 'Listen to your voice note.' : 'Say what happened and where.')}
       </p>
 
-      {phase === 'idle' && recording && playbackUrl && (
-        <audio controls src={playbackUrl} aria-label="Play your voice note" />
-      )}
+      {phase === 'idle' && recording && <VoicePlayback recording={recording} />}
 
       {phase === 'recording' ? (
         <button
@@ -143,7 +152,6 @@ export default function VoiceRecorder({
           type="button"
           onClick={() => {
             setError('')
-            setPlaybackUrl('')
             onRecordingChange(null)
           }}
         >
