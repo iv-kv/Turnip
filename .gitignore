@@ -17,9 +17,6 @@ node_modules/
 dist/
 *.tsbuildinfo
 
-# Uploads (local dev photo storage)
-backend/uploads/
-
 # Editors / OS
 .vscode/
 .idea/

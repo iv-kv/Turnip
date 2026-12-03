@@ -7,9 +7,15 @@ details (every field, try requests live): **http://localhost:8000/docs**
 
 1. Ask a teammate for the `.env` values and put them in a `.env` file in the repo root.
    Needed keys: `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `JWT_SECRET_KEY`,
-   `SEED_DEMO_DATA=true`, `DEMO_USER_PASSWORD`.
+   `SEED_DEMO_DATA=true`, `DEMO_USER_PASSWORD`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`.
+   (Your own values are fine too. Generate secrets with `openssl rand -hex 24`.)
 2. `docker compose up --build`
 3. Open **http://localhost:5173** (frontend) · **http://localhost:8000/docs** (API docs)
+   · **http://localhost:9001/rustfs/console/** (file storage: log in with the two `S3_` keys)
+
+**Copied a new `.env` and the backend can't reach the database?** Postgres keeps the
+password it was first created with. Reset your local database (demo data comes back):
+`docker compose down -v` and then `docker compose up --build`.
 
 Frontend code changes reload automatically. With `SEED_DEMO_DATA=true` an empty
 database gets demo data (below).
@@ -36,7 +42,7 @@ spread across them (one without a location).
 ## Calling the API from the frontend
 
 - **Use `frontend/src/api.ts`.** It already has `login`, `logout`, `getMe`,
-  `getDeviations` and the TypeScript types. Add new calls there, following the same pattern.
+  `getDeviations`, `getProjects` and the TypeScript types. Add new calls there, following the same pattern.
 - **Always call relative URLs** like `/api/deviations` (never `http://localhost:8000/...`).
   Vite forwards `/api/*` to the backend, so there are no CORS issues.
 - **Login is a cookie.** After `login()`, the browser stores an HttpOnly cookie and sends
@@ -66,7 +72,10 @@ spread across them (one without a location).
 | `GET /api/deviations` | signed in | Newest first. Optional filters `?project_id=` and `?reporter_id=` (admins). Engineers always get only their own. |
 | `GET /api/deviations/{id}` | signed in | One deviation. 404 if missing or (for engineers) not theirs. |
 | `POST /api/deviations` | signed in | Report a deviation (body below). 201 → the new deviation. The reporter is the signed-in user. |
-| `GET /api/health` | anyone | `{ "status": "ok", "database": "ok" }` |
+| `POST /api/deviations/{id}/attachments` | reporter or admin | Upload a photo or voice note (see below). 201 → the attachment. |
+| `GET /api/attachments/{id}/file` | reporter or admin | The file itself. Use as `<img src>` / `<audio src>`. |
+| `DELETE /api/attachments/{id}` | reporter or admin | Remove a photo or voice note. 204. |
+| `GET /api/health` | anyone | `{ "status": "ok", "database": "ok", "storage": "ok" }` |
 
 ### Report a deviation: `POST /api/deviations`
 
@@ -90,7 +99,56 @@ spread across them (one without a location).
 both out (e.g. the user denied GPS). Only one of them → 422. Without location, both are
 `null` in responses.
 
-Photo upload is **not built yet**: `photo_path` is always `null` for now.
+Photos and a voice note are added **after** creating the deviation, one file per request
+(next section). A new deviation has `"attachments": []`.
+
+### Photos and voice notes: `POST /api/deviations/{id}/attachments`
+
+Send the file as a multipart form with the field name **`file`**. Let the browser set the
+`Content-Type` header (don't set it yourself, or the boundary goes missing):
+
+```ts
+const form = new FormData()
+form.append('file', blob, 'voice-note.webm') // a File from <input type="file">, or the recorder's Blob
+const response = await fetch(`/api/deviations/${deviationId}/attachments`, {
+  method: 'POST',
+  body: form,
+})
+```
+
+| Kind | Accepted types | Per deviation |
+|---|---|---|
+| `photo` | `image/jpeg`, `image/png`, `image/webp`, `image/heic` | max 5 |
+| `audio` (voice note) | `audio/webm` (Chrome/Android), `audio/mp4` (iPhone Safari), `audio/ogg` (Firefox) | max 1 |
+
+- **Max 10 MB per file.** The kind is worked out from the file type, so you don't send it.
+- The file's **content is checked**: renaming a PDF to `.jpg` gets a 415.
+- The response, and every deviation's `attachments` list, look like this:
+
+```json
+{
+  "id": 7,
+  "deviation_id": 3,
+  "kind": "audio",
+  "content_type": "audio/webm",
+  "size_bytes": 48213,
+  "created_at": "2026-12-03T10:15:00Z",
+  "url": "/api/attachments/7/file"
+}
+```
+
+- **Show the file** with `url` directly: `<img src={a.url}>` or `<audio controls src={a.url}>`.
+  The login cookie goes along automatically. Files are **never public**: other engineers get 404.
+- **Replace the voice note** by deleting the old one first (`DELETE /api/attachments/{id}`),
+  then uploading the new one.
+
+| Status | Meaning |
+|---|---|
+| 400 | Empty file |
+| 404 | Deviation (or attachment) doesn't exist, or isn't yours |
+| 409 | Already 5 photos, or already a voice note |
+| 413 | File larger than 10 MB |
+| 415 | Type not allowed, or the content doesn't match the type |
 
 ## Data (database tables)
 
@@ -116,12 +174,23 @@ Photo upload is **not built yet**: `photo_path` is always `null` for now.
 |---|---|---|
 | `id` | number | |
 | `title` | text, max 200 | |
-| `photo_path` | text or `null` | Photo upload coming later |
 | `latitude` | number or `null` | −90 to 90. Both set or both `null` |
 | `longitude` | number or `null` | −180 to 180 |
 | `project_id` | number | → projects |
 | `reporter_id` | number | → users (who reported it) |
 | `created_at` | date-time | Set automatically. ISO string in JSON, e.g. `2026-12-02T09:20:30Z` |
+| `attachments` | list | Only in API responses (from the table below), oldest first |
+
+**attachments** (the files themselves are in the S3 storage container, not the database)
+| Field | Type | Notes |
+|---|---|---|
+| `id` | number | |
+| `deviation_id` | number | → deviations. Deleted together with the deviation |
+| `kind` | `"photo"` \| `"audio"` | |
+| `content_type` | text | e.g. `image/jpeg`, `audio/webm` |
+| `size_bytes` | number | |
+| `created_at` | date-time | |
+| `storage_key` | text | Where the file is in storage. **Not returned by the API**: use `url` |
 
 ## Errors
 
@@ -130,6 +199,7 @@ Photo upload is **not built yet**: `photo_path` is always `null` for now.
 | 401 | Not signed in / session expired / wrong login | Text |
 | 403 | Signed in, but not allowed (e.g. engineer → users) | `"Admins only"` |
 | 404 | Not found | Text, e.g. `"Project not found"` |
+| 409 / 413 / 415 | Upload refused (see attachments above) | Text, e.g. `"File is larger than 10 MB"` |
 | 422 | Invalid input | **List** of problems, each with `loc` (which field) and `msg` |
 
 Example 422:
@@ -140,6 +210,9 @@ Example 422:
 ## Good to know
 
 - **GPS** (`navigator.geolocation`) only works on `http://localhost` or HTTPS. Testing on a
-  phone via `http://192.168.x.x:5173` gives no location.
+  phone via `http://192.168.x.x:5173` gives no location. The same goes for the
+  **microphone** (voice notes).
+- **Browse uploaded files** in the storage console (http://localhost:9001/rustfs/console/),
+  bucket `turnip-attachments`, folder `deviations/<id>/`.
 - Need a new endpoint or field? Ask the backend owner, or check `/docs` first: it is
   generated from the code and is always current.

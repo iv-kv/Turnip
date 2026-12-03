@@ -11,15 +11,28 @@ export type User = {
   created_at: string
 }
 
+export type AttachmentKind = 'photo' | 'audio'
+
+/** A photo or voice note on a deviation. Use `url` as `<img src>` / `<audio src>`. */
+export type Attachment = {
+  id: number
+  deviation_id: number
+  kind: AttachmentKind
+  content_type: string
+  size_bytes: number
+  created_at: string
+  url: string
+}
+
 export type Deviation = {
   id: number
   title: string
-  photo_path: string | null
   latitude: number | null
   longitude: number | null
   project_id: number
   reporter_id: number
   created_at: string
+  attachments: Attachment[]
 }
 
 /** Thrown when the API answers with an error status (4xx/5xx). */
