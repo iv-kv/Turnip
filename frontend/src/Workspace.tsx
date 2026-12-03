@@ -354,36 +354,59 @@ export default function Workspace({ user, onSignOut }: WorkspaceProps) {
                   const demoStatus = demoReportStatuses[report.title]
                   const project = projects.find((item) => item.id === report.project_id)
                   const { latitude, longitude } = report
+
                   const location =
                     latitude !== null && longitude !== null
                       ? `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`
                       : 'Location not recorded'
 
-                  return (
-                    <div className="solution-case my-report-item" key={report.id}>
-                      <div className="solution-case-copy">
-                        <strong>{report.title}</strong>
-                        <span>
-                          {project && `${project.name} · `}
-                          {location}
-                        </span>
-                        <span>
-                          Reported on{' '}
-                          <time dateTime={report.created_at}>
-                            {new Date(report.created_at).toLocaleDateString()}
-                          </time>
-                        </span>
-                      </div>
+                  const description =
+                    'description' in report && typeof report.description === 'string'
+                      ? report.description.trim()
+                      : ''
 
-                      {demoStatus && (
-                        <span
-                          className="solution-status"
-                          data-status={demoStatus.toLowerCase()}
-                        >
-                          {demoStatus}
+                  const exampleResolution =
+                    report.title === 'Crack in foundation wall'
+                      ? 'The site team inspected the crack, repaired it, and checked the area again.'
+                      : null
+
+                  return (
+                    <details className="solution-case" key={report.id}>
+                      <summary>
+                        <span className="solution-case-copy">
+                          <strong>{report.title}</strong>
+                          <span>
+                            {project && `${project.name} · `}
+                            {location}
+                          </span>
+                          <span>
+                            Reported on{' '}
+                            <time dateTime={report.created_at}>
+                              {new Date(report.created_at).toLocaleDateString()}
+                            </time>
+                          </span>
                         </span>
+
+                        {demoStatus && (
+                          <span
+                            className="solution-status"
+                            data-status={demoStatus.toLowerCase()}
+                          >
+                            {demoStatus}
+                          </span>
+                        )}
+                      </summary>
+
+                      {description && <p>{description}</p>}
+
+                      {demoStatus === 'Handled' && (
+                        <p>{exampleResolution ?? 'Resolution details are not available.'}</p>
                       )}
-                    </div>
+
+                      {demoStatus !== 'Handled' && !description && (
+                        <p>No description is available for this report.</p>
+                      )}
+                    </details>
                   )
                 })}
               </div>
