@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { getDeviations, type Deviation, type User } from './api'
+import { useEffect, useRef, useState } from 'react'
+import { getDeviations, getProjects, type Deviation, type Project, type User } from './api'
 import ManualReport from './ManualReport'
 import './Workspace.css'
 
@@ -13,13 +13,64 @@ type ReportsState =
   | { kind: 'error' }
   | { kind: 'loaded'; deviations: Deviation[] }
 
+type View = 'home' | 'location' | 'manual' | 'reports' | 'solutions'
+
+const headings = {
+  location: 'Where did it happen?',
+  reports: 'My reports',
+  solutions: 'Find a solution',
+}
+
+const exampleSolutions = [
+  {
+    id: 1,
+    title: 'Missing safety sign',
+    location: 'Fornebu school · Main entrance',
+    status: 'Handled',
+    resolution: 'The site team installed a replacement sign at the entrance.',
+  },
+  {
+    id: 2,
+    title: 'Damaged materials at delivery',
+    location: 'Bjørvika tower · Receiving area',
+    status: 'Handled',
+    resolution: 'The team set the damaged items aside and requested replacements.',
+  },
+  {
+    id: 3,
+    title: 'Cable tray clash with piping',
+    location: 'Bjørvika tower · Block B, roof',
+    status: 'Seen',
+    resolution: null,
+  },
+  {
+    id: 4,
+    title: 'Insufficient sprinkler coverage',
+    location: 'Fornebu school · Block A, 3rd floor',
+    status: 'Sent',
+    resolution: null,
+  },
+] as const
+
+const recentReportLimit = 1
+const demoReportStatuses: Partial<Record<string, 'Sent' | 'Seen' | 'Handled'>> = {
+  'Water leak in basement': 'Sent',
+  'Crack in foundation wall': 'Handled',
+}
+
 export default function Workspace({ user, onSignOut }: WorkspaceProps) {
   const [reports, setReports] = useState<ReportsState>({ kind: 'loading' })
-  const [showManualReport, setShowManualReport] = useState(false)
+  const [projects, setProjects] = useState<Project[]>([])
+  const [view, setView] = useState<View>('home')
+  const [search, setSearch] = useState('')
+  const [showAllSolutions, setShowAllSolutions] = useState(false)
+  const [reportSearch, setReportSearch] = useState('')
+  const [showAllReports, setShowAllReports] = useState(false)
+  const profileDialog = useRef<HTMLDialogElement>(null)
 
-  // Load the signed-in user's own reports from the API.
   useEffect(() => {
     let ignore = false
+
     getDeviations({ reporterId: user.id })
       .then((deviations) => !ignore && setReports({ kind: 'loaded', deviations }))
       .catch(() => !ignore && setReports({ kind: 'error' }))
@@ -29,21 +80,72 @@ export default function Workspace({ user, onSignOut }: WorkspaceProps) {
     }
   }, [user.id])
 
+  useEffect(() => {
+    if (view !== 'reports') return
+
+    let ignore = false
+
+    getProjects()
+      .then((items) => {
+        if (!ignore) setProjects(items)
+      })
+      .catch(() => {
+        if (!ignore) setProjects([])
+      })
+
+    return () => {
+      ignore = true
+    }
+  }, [view])
+
+  const firstName = user.name.trim().split(/\s+/)[0]
+  const query = search.trim().toLowerCase()
+  const matchingSolutions = exampleSolutions.filter((solution) =>
+    [solution.title, solution.location, solution.resolution ?? '']
+      .join(' ')
+      .toLowerCase()
+      .includes(query),
+  )
+  const visibleSolutions =
+    query || showAllSolutions ? matchingSolutions : matchingSolutions.slice(0, 2)
+  const solutionsHeading = query
+    ? 'Search results'
+    : showAllSolutions
+      ? 'All examples'
+      : 'Popular solutions'
+
+  const reportQuery = reportSearch.trim().toLowerCase()
+  const allReports = reports.kind === 'loaded' ? reports.deviations : []
+  const matchingReports = allReports.filter((report) =>
+    report.title.toLowerCase().includes(reportQuery),
+  )
+  const visibleReports =
+    reportQuery || showAllReports
+      ? matchingReports
+      : matchingReports.slice(0, recentReportLimit)
+  const reportsHeading = reportQuery
+    ? 'Search results'
+    : showAllReports
+      ? 'All reports'
+      : 'My recent reports'
+
   return (
     <div className="workspace">
       <header className="workspace-header">
         <div className="workspace-header-inner">
-          <img
-            className="workspace-logo"
-            src="/turnip-logo.webp"
-            alt="Turnip"
-          />
+          <img className="workspace-logo" src="/turnip-logo.webp" alt="Turnip" />
 
           <div className="workspace-account">
-            <span className="workspace-avatar" aria-hidden="true">
-              {user.name.charAt(0).toUpperCase()}
-            </span>
-            <span>{user.name}</span>
+            <button
+              className="workspace-profile-trigger"
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => profileDialog.current?.showModal()}
+            >
+              <span className="profile-avatar" aria-hidden="true">👨🏻</span>
+              <span>{user.name}</span>
+            </button>
+
             <button type="button" onClick={onSignOut}>
               Sign out
             </button>
@@ -51,77 +153,306 @@ export default function Workspace({ user, onSignOut }: WorkspaceProps) {
         </div>
       </header>
 
-      {showManualReport ? (
-        <ManualReport onBack={() => setShowManualReport(false)} />
+      <dialog
+        ref={profileDialog}
+        className="profile-dialog"
+        aria-labelledby="profile-title"
+      >
+        <form method="dialog" className="profile-close">
+          <button type="submit" className="text-button" autoFocus>
+            Close
+          </button>
+        </form>
+
+        <div className="profile-avatar profile-avatar-large" aria-hidden="true">
+          👨🏻
+        </div>
+
+        <h2 id="profile-title">{user.name}</h2>
+
+        <dl className="profile-info">
+          <dt>Company</dt>
+          <dd>Nordvik Bygg</dd>
+          <dt>Work email</dt>
+          <dd>{user.email}</dd>
+          <dt>Role</dt>
+          <dd>{user.role === 'admin' ? 'Admin' : 'Engineer'}</dd>
+        </dl>
+
+        <button
+          className="profile-logout"
+          type="button"
+          onClick={() => {
+            profileDialog.current?.close()
+            onSignOut()
+          }}
+        >
+          Log out
+        </button>
+      </dialog>
+
+      {view === 'manual' ? (
+        <ManualReport onBack={() => setView('location')} />
       ) : (
         <main className="workspace-main" aria-labelledby="workspace-title">
-          <h1 id="workspace-title">Report a deviation</h1>
-          <p className="workspace-intro">Choose how to start your report.</p>
-
-          <div className="workspace-actions">
+          {view !== 'home' && (
             <button
-              className="workspace-card workspace-card-primary"
+              className="text-button login-back"
               type="button"
-              disabled
+              onClick={() => setView('home')}
             >
-              <span className="workspace-qr" aria-hidden="true">
-                <span />
-                <span />
-                <span />
-                <span />
-              </span>
-              <span className="workspace-card-copy">
-                <strong>Scan QR code</strong>
-                <span>Scan the on-site QR code to fill in the location.</span>
-              </span>
-              <span aria-hidden="true">→</span>
+              <span aria-hidden="true">←</span> Back to home
             </button>
+          )}
 
-            <button
-              className="workspace-card workspace-card-primary"
-              type="button"
-              onClick={() => setShowManualReport(true)}
-            >
-              <span className="workspace-document" aria-hidden="true">≡</span>
-              <span className="workspace-card-copy">
-                <strong>Report without a QR code</strong>
-                <span>Enter the details manually.</span>
-              </span>
-              <span aria-hidden="true">→</span>
-            </button>
-          </div>
+          <h1 id="workspace-title">
+            {view === 'home' ? `Hi, ${firstName}` : headings[view]}
+          </h1>
 
-          <p className="workspace-note">QR scanning is shown for preview.</p>
+          {view === 'home' && (
+            <>
+              <p className="workspace-intro">What would you like to do?</p>
 
-          <details className="workspace-reports">
-            <summary>
-              My reports
-              {reports.kind === 'loaded' && ` (${reports.deviations.length})`}
-            </summary>
-
-            {reports.kind === 'loading' && (
-              <p className="workspace-report-empty">Loading your reports…</p>
-            )}
-            {reports.kind === 'error' && (
-              <p className="workspace-report-empty" role="alert">
-                Could not load your reports.
-              </p>
-            )}
-            {reports.kind === 'loaded' && reports.deviations.length === 0 && (
-              <p className="workspace-report-empty">
-                You haven't reported anything yet.
-              </p>
-            )}
-            {reports.kind === 'loaded' &&
-              reports.deviations.map((deviation) => (
-                <p className="workspace-report-row" key={deviation.id}>
-                  <span>{deviation.title}</span>
-                  <span className="workspace-report-status">
-                    {new Date(deviation.created_at).toLocaleDateString()}
+              <div className="workspace-actions">
+                <button
+                  className="workspace-card workspace-card-primary"
+                  type="button"
+                  onClick={() => setView('location')}
+                >
+                  <span className="workspace-document" aria-hidden="true">✎</span>
+                  <span className="workspace-card-copy">
+                    <strong>Report a deviation</strong>
+                    <span>Share an issue from the site.</span>
                   </span>
-                </p>
-              ))}
-          </details>
+                  <span aria-hidden="true">→</span>
+                </button>
+
+                <button
+                  className="workspace-card"
+                  type="button"
+                  onClick={() => setView('reports')}
+                >
+                  <span className="workspace-document" aria-hidden="true">≡</span>
+                  <span className="workspace-card-copy">
+                    <strong>My reports</strong>
+                    <span>Your reports help others learn.</span>
+                  </span>
+                  <span aria-hidden="true">→</span>
+                </button>
+
+                <button
+                  className="workspace-card"
+                  type="button"
+                  onClick={() => setView('solutions')}
+                >
+                  <span className="workspace-document" aria-hidden="true">⌕</span>
+                  <span className="workspace-card-copy">
+                    <strong>Find a solution</strong>
+                    <span>See how similar issues were resolved.</span>
+                  </span>
+                  <span aria-hidden="true">→</span>
+                </button>
+              </div>
+            </>
+          )}
+
+          {view === 'location' && (
+            <>
+              <p className="workspace-intro">
+                Choose how to add the location to your report.
+              </p>
+
+              <div className="workspace-actions">
+                <button
+                  className="workspace-card workspace-card-primary"
+                  type="button"
+                  disabled
+                >
+                  <span className="workspace-qr" aria-hidden="true">
+                    <span />
+                    <span />
+                    <span />
+                    <span />
+                  </span>
+                  <span className="workspace-card-copy">
+                    <strong>Scan QR code</strong>
+                    <span>QR scanning is shown for preview.</span>
+                  </span>
+                  <span aria-hidden="true">→</span>
+                </button>
+
+                <button
+                  className="workspace-card workspace-card-primary"
+                  type="button"
+                  onClick={() => setView('manual')}
+                >
+                  <span className="workspace-document" aria-hidden="true">✎</span>
+                  <span className="workspace-card-copy">
+                    <strong>Enter location manually</strong>
+                    <span>Select a project and add an optional location.</span>
+                  </span>
+                  <span aria-hidden="true">→</span>
+                </button>
+              </div>
+            </>
+          )}
+
+          {view === 'reports' && (
+            <>
+              <p className="workspace-intro">Your reports help others learn.</p>
+
+              {allReports.length > 0 && (
+                <div className="login-field">
+                  <label htmlFor="report-search">Search your reports</label>
+                  <input
+                    id="report-search"
+                    type="search"
+                    value={reportSearch}
+                    onChange={(event) => setReportSearch(event.target.value)}
+                    placeholder="e.g. water leak"
+                  />
+                </div>
+              )}
+
+              <div className="solutions-heading">
+                <h2>{reportsHeading}</h2>
+
+                {!reportQuery && allReports.length > recentReportLimit && (
+                  <button
+                    className="text-button"
+                    type="button"
+                    aria-expanded={showAllReports}
+                    aria-controls="my-reports-list"
+                    onClick={() => setShowAllReports((isOpen) => !isOpen)}
+                  >
+                    {showAllReports ? 'Show less' : 'See all'}
+                  </button>
+                )}
+              </div>
+
+              <div id="my-reports-list" className="workspace-reports solutions-list">
+                {reports.kind === 'loading' && (
+                  <p className="workspace-report-empty" role="status">
+                    Loading your reports…
+                  </p>
+                )}
+
+                {reports.kind === 'error' && (
+                  <p className="workspace-report-empty" role="alert">
+                    Could not load your reports.
+                  </p>
+                )}
+
+                {reports.kind === 'loaded' && visibleReports.length === 0 && (
+                  <p className="workspace-report-empty" role="status">
+                    {allReports.length === 0
+                      ? "You haven't reported anything yet."
+                      : 'No reports match your search.'}
+                  </p>
+                )}
+
+                {visibleReports.map((report) => {
+                  const demoStatus = demoReportStatuses[report.title]
+                  const project = projects.find((item) => item.id === report.project_id)
+                  const { latitude, longitude } = report
+                  const location =
+                    latitude !== null && longitude !== null
+                      ? `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`
+                      : 'Location not recorded'
+
+                  return (
+                    <div className="solution-case my-report-item" key={report.id}>
+                      <div className="solution-case-copy">
+                        <strong>{report.title}</strong>
+                        <span>
+                          {project && `${project.name} · `}
+                          {location}
+                        </span>
+                        <span>
+                          Reported on{' '}
+                          <time dateTime={report.created_at}>
+                            {new Date(report.created_at).toLocaleDateString()}
+                          </time>
+                        </span>
+                      </div>
+
+                      {demoStatus && (
+                        <span
+                          className="solution-status"
+                          data-status={demoStatus.toLowerCase()}
+                        >
+                          {demoStatus}
+                        </span>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </>
+          )}
+
+          {view === 'solutions' && (
+            <>
+              <p className="workspace-intro">
+                Explore reports and see how similar issues were resolved.
+              </p>
+
+              <div className="login-field">
+                <label htmlFor="solution-search">Search</label>
+                <input
+                  id="solution-search"
+                  type="search"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="e.g. safety sign"
+                />
+              </div>
+
+              <div className="solutions-heading">
+                <h2>{solutionsHeading}</h2>
+
+                {!query && (
+                  <button
+                    className="text-button"
+                    type="button"
+                    aria-expanded={showAllSolutions}
+                    aria-controls="solutions-list"
+                    onClick={() => setShowAllSolutions((isOpen) => !isOpen)}
+                  >
+                    {showAllSolutions ? 'Show less' : 'See all'}
+                  </button>
+                )}
+              </div>
+
+              <div id="solutions-list" className="workspace-reports solutions-list">
+                {visibleSolutions.length === 0 ? (
+                  <p className="workspace-report-empty" role="status">
+                    No examples match your search.
+                  </p>
+                ) : (
+                  visibleSolutions.map((solution) => (
+                    <details className="solution-case" key={solution.id}>
+                      <summary>
+                        <span className="solution-case-copy">
+                          <strong>{solution.title}</strong>
+                          <span>{solution.location}</span>
+                        </span>
+                        <span
+                          className="solution-status"
+                          data-status={solution.status.toLowerCase()}
+                        >
+                          {solution.status}
+                        </span>
+                      </summary>
+                      <p>
+                        {solution.resolution ?? 'A resolution has not been recorded yet.'}
+                      </p>
+                    </details>
+                  ))
+                )}
+              </div>
+            </>
+          )}
         </main>
       )}
     </div>

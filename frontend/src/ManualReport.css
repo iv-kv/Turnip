@@ -90,3 +90,41 @@
   padding-top: 12px;
   border-top: 1px solid #e1e6de;
 }
+
+.manual-location-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.manual-location-picks legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.manual-location-picks button {
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 1px solid #cbd6c9;
+  border-radius: 999px;
+  background: #e0e8da;
+  color: #244235;
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.manual-location-picks button:hover {
+  background: #d1dfcd;
+}
+
+.manual-location-picks button:focus-visible {
+  outline: 2px solid #365747;
+  outline-offset: 2px;
+}

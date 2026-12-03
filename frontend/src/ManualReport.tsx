@@ -10,6 +10,16 @@ type ManualReportProps = {
 type Step = 'project' | 'method' | 'details' | 'voice' | 'review'
 type ReviewSource = 'details' | 'voice'
 
+const locationPicks = [
+  'Stairwell',
+  'Shaft',
+  'Corridor',
+  'Roof',
+  'Basement',
+  'Floor',
+  'Facade',
+]
+
 export default function ManualReport({ onBack }: ManualReportProps) {
   const [projects, setProjects] = useState<Project[] | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
@@ -146,6 +156,19 @@ export default function ManualReport({ onBack }: ManualReportProps) {
                 />
               </div>
 
+              <fieldset className="manual-location-picks">
+                <legend>Quick picks</legend>
+                {locationPicks.map((place) => (
+                  <button
+                    key={place}
+                    type="button"
+                    onClick={() => setLocation(place)}
+                  >
+                    {place}
+                  </button>
+                ))}
+              </fieldset>
+
               <button className="primary-button" type="submit">
                 Continue
               </button>
@@ -163,7 +186,7 @@ export default function ManualReport({ onBack }: ManualReportProps) {
 
           <div className="workspace-actions">
             <button
-              className="workspace-card workspace-card-primary"
+              className="workspace-card"
               type="button"
               onClick={() => setStep('details')}
             >
@@ -176,7 +199,7 @@ export default function ManualReport({ onBack }: ManualReportProps) {
             </button>
 
             <button
-              className="workspace-card workspace-card-primary"
+              className="workspace-card"
               type="button"
               onClick={() => setStep('voice')}
             >
