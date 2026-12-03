@@ -8,29 +8,30 @@ const headings = {
   signin: 'Sign in',
   reset: 'Forgot your password?',
   account: 'Create an account',
+  about: 'About Turnip',
 }
 
 type View = keyof typeof headings
+type AboutReturnView = 'signin' | 'account'
 
 function App() {
   const [view, setView] = useState<View>('welcome')
+  const [aboutReturnView, setAboutReturnView] = useState<AboutReturnView>('signin')
   const [status, setStatus] = useState('')
   const [user, setUser] = useState<User | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
-  // True while we check whether the browser still has a valid session cookie.
   const [isRestoring, setIsRestoring] = useState(true)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const shouldMoveFocus = useRef(false)
 
-  // On page load: ask the API if we're still signed in (cookie from an earlier visit).
+  // Restore an existing session using the backend cookie.
   useEffect(() => {
     getMe()
       .then(setUser)
-      .catch(() => {}) // 401 = not signed in: show the welcome screen
+      .catch(() => { }) // 401 = not signed in: show the welcome screen
       .finally(() => setIsRestoring(false))
   }, [])
 
-  // If any request later says the session expired, go back to sign-in.
   useEffect(() => {
     setUnauthorizedHandler(() => {
       setUser(null)
@@ -53,6 +54,23 @@ function App() {
     setView(nextView)
   }
 
+  function readMoreLink(from: AboutReturnView) {
+    return (
+      <p className="login-account">
+        <button
+          className="text-button"
+          type="button"
+          onClick={() => {
+            setAboutReturnView(from)
+            openView('about')
+          }}
+        >
+          Read more
+        </button>
+      </p>
+    )
+  }
+
   async function handleSignIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const fields = new FormData(event.currentTarget)
@@ -72,8 +90,28 @@ function App() {
     }
   }
 
+  function handleCreateAccount(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = event.currentTarget
+    const fields = new FormData(form)
+    const name = String(fields.get('name') ?? '').trim()
+
+    if (!name) {
+      setStatus('Enter your name.')
+      return
+    }
+
+    if (fields.get('password') !== fields.get('confirmPassword')) {
+      setStatus('Passwords do not match. Please try again.')
+      return
+    }
+
+    form.reset()
+    setStatus('Account creation is in preview. No account was created.')
+  }
+
   if (isRestoring) {
-    return null // brief: avoids flashing the sign-in screen for signed-in users
+    return null
   }
 
   if (user) {
@@ -81,7 +119,7 @@ function App() {
       <Workspace
         user={user}
         onSignOut={() => {
-          logout().catch(() => {}) // cookie expires on its own if this fails
+          logout().catch(() => { }) // cookie expires on its own if this fails
           setUser(null)
           openView('welcome')
         }}
@@ -101,6 +139,27 @@ function App() {
             onClick={() => openView('welcome')}
           >
             <span aria-hidden="true">←</span> Back to welcome
+          </button>
+        )}
+
+        {view === 'account' && (
+          <button
+            className="text-button login-back"
+            type="button"
+            onClick={() => openView('signin')}
+          >
+            <span aria-hidden="true">←</span> Back to sign in
+          </button>
+        )}
+
+        {view === 'about' && (
+          <button
+            className="text-button login-back"
+            type="button"
+            onClick={() => openView(aboutReturnView)}
+          >
+            <span aria-hidden="true">←</span>{' '}
+            {aboutReturnView === 'account' ? 'Back to sign up' : 'Back to sign in'}
           </button>
         )}
 
@@ -178,23 +237,130 @@ function App() {
                 Create one
               </button>
             </p>
+
+            {readMoreLink('signin')}
           </>
         )}
 
-        {(view === 'reset' || view === 'account') && (
+        {view === 'account' && (
           <>
             <p className="login-intro">
-              {view === 'reset'
-                ? 'Password reset is still in preview.'
-                : 'Account creation is still in preview.'}
+              Try the sign-up form with example details.
             </p>
-            <button
-              className="primary-button"
-              type="button"
-              onClick={() => openView('signin')}
+
+            <form
+              className="login-form"
+              onChange={() => setStatus('')}
+              onSubmit={handleCreateAccount}
             >
-              Back to sign in
-            </button>
+              <div className="login-field">
+                <label htmlFor="signup-name">Name</label>
+                <input
+                  id="signup-name"
+                  name="name"
+                  type="text"
+                  autoComplete="name"
+                  placeholder="Full name"
+                  required
+                />
+              </div>
+
+              <div className="login-field">
+                <label htmlFor="signup-email">Work email</label>
+                <input
+                  id="signup-email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="name@company.com"
+                  required
+                />
+              </div>
+
+              <div className="login-field">
+                <label htmlFor="signup-password">Password</label>
+                <input
+                  id="signup-password"
+                  name="password"
+                  type="password"
+                  autoComplete="new-password"
+                  required
+                />
+              </div>
+
+              <div className="login-field">
+                <label htmlFor="signup-confirm-password">Confirm password</label>
+                <input
+                  id="signup-confirm-password"
+                  name="confirmPassword"
+                  type="password"
+                  autoComplete="new-password"
+                  required
+                />
+              </div>
+
+              <button className="primary-button" type="submit">
+                Sign up
+              </button>
+              <p className="login-status" role="status">
+                {status}
+              </p>
+            </form>
+
+            {readMoreLink('account')}
+          </>
+        )}
+
+        {view === 'about' && (
+          <p className="login-intro">
+            Turnip helps construction teams report deviations on site and follow up on
+            what was reported. By sharing what they learn, teams can prevent similar
+            problems on future projects.
+          </p>
+        )}
+
+        {view === 'reset' && (
+          <>
+            <p className="login-intro">
+              Enter the work email you use to sign in.
+            </p>
+
+            <form
+              className="login-form"
+              onChange={() => setStatus('')}
+              onSubmit={(event) => {
+                event.preventDefault()
+                setStatus('Password reset is in preview. No email was sent.')
+              }}
+            >
+              <div className="login-field">
+                <label htmlFor="reset-email">Work email</label>
+                <input
+                  id="reset-email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="name@company.com"
+                  required
+                />
+              </div>
+
+              <button className="primary-button" type="submit">
+                Request password reset
+              </button>
+
+              <p className="login-status" role="status">
+                {status}
+              </p>
+
+              <button
+                className="text-button"
+                type="button"
+                onClick={() => openView('signin')}
+              >
+                Back to sign in
+              </button>
+            </form>
           </>
         )}
       </section>
