@@ -1,14 +1,15 @@
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app import storage
 from app.config import settings
 from app.db import SessionLocal, get_db
-from app.routers import auth, dev, deviations, projects, users
+from app.routers import attachments, auth, dev, deviations, projects, users
 from app.seed import seed_demo_data
 
 logger = logging.getLogger("uvicorn.error")
@@ -34,8 +35,22 @@ app.include_router(auth.router)
 app.include_router(projects.router)
 app.include_router(users.router)
 app.include_router(deviations.router)
+app.include_router(attachments.router)
 if settings.seed_demo_data:
     app.include_router(dev.router)
+
+
+@app.middleware("http")
+async def limit_upload_size(request: Request, call_next):
+    """Turn away too-big uploads from the Content-Length header, before the
+    body is read: otherwise the server would first receive the whole file."""
+    if request.method == "POST" and request.url.path.endswith("/attachments"):
+        length = request.headers.get("content-length")
+        if length is None or not length.isdigit():
+            return JSONResponse({"detail": "Content-Length header required"}, status_code=411)
+        if int(length) > attachments.MAX_REQUEST_BYTES:
+            return JSONResponse({"detail": "File is larger than 10 MB"}, status_code=413)
+    return await call_next(request)
 
 
 @app.get("/api/health")

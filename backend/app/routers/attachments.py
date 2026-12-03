@@ -1,0 +1,240 @@
+"""Photos and voice notes on deviations: upload, download and delete.
+
+The files live in S3 storage (see app/storage.py); the attachments table only
+records where each file is. Files are never public: every request checks that
+the signed-in user may see the deviation, then streams the file through here.
+"""
+import logging
+import re
+import tempfile
+import uuid
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Response, UploadFile, status
+from fastapi.responses import StreamingResponse
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app import storage
+from app.db import get_db
+from app.deps import get_current_user
+from app.models import Attachment, AttachmentKind, User, UserRole
+from app.routers.deviations import find_visible_deviation
+from app.schemas import AttachmentRead
+
+logger = logging.getLogger("uvicorn.error")
+
+router = APIRouter(tags=["attachments"])
+
+MAX_FILE_BYTES = 10 * 1024 * 1024  # 10 MB per file
+# Whole upload request: the file plus a little room for the multipart wrapping.
+# Checked from the Content-Length header before the body is read (see main.py).
+MAX_REQUEST_BYTES = MAX_FILE_BYTES + 64 * 1024
+MAX_PER_DEVIATION = {AttachmentKind.PHOTO: 5, AttachmentKind.AUDIO: 1}
+
+# Accepted file types: what kind of attachment they are, and the file extension we store.
+ALLOWED_TYPES = {
+    "image/jpeg": (AttachmentKind.PHOTO, ".jpg"),
+    "image/png": (AttachmentKind.PHOTO, ".png"),
+    "image/webp": (AttachmentKind.PHOTO, ".webp"),
+    "image/heic": (AttachmentKind.PHOTO, ".heic"),  # iPhone photos
+    "image/heif": (AttachmentKind.PHOTO, ".heif"),
+    "audio/webm": (AttachmentKind.AUDIO, ".webm"),  # voice notes: Chrome, Android
+    "audio/mp4": (AttachmentKind.AUDIO, ".m4a"),    # voice notes: iPhone Safari
+    "audio/ogg": (AttachmentKind.AUDIO, ".ogg"),    # voice notes: Firefox
+}
+# Other names browsers use for the same types.
+TYPE_ALIASES = {"image/jpg": "image/jpeg", "audio/x-m4a": "audio/mp4"}
+
+# Brands in the "ftyp" header that mean an HEIC/HEIF image (other ftyp files are MP4 audio).
+HEIF_BRANDS = {b"heic", b"heix", b"hevc", b"hevx", b"heim", b"heis", b"mif1", b"msf1", b"heif"}
+
+
+def content_matches(content_type: str, head: bytes) -> bool:
+    """Check the first bytes of the file, so a file can't just claim to be a photo."""
+    is_ftyp = head[4:8] == b"ftyp"
+    match content_type:
+        case "image/jpeg":
+            return head.startswith(b"\xff\xd8\xff")
+        case "image/png":
+            return head.startswith(b"\x89PNG\r\n\x1a\n")
+        case "image/webp":
+            return head[:4] == b"RIFF" and head[8:12] == b"WEBP"
+        case "image/heic" | "image/heif":
+            return is_ftyp and head[8:12] in HEIF_BRANDS
+        case "audio/mp4":
+            return is_ftyp and head[8:12] not in HEIF_BRANDS
+        case "audio/webm":
+            return head.startswith(b"\x1a\x45\xdf\xa3")
+        case "audio/ogg":
+            return head.startswith(b"OggS")
+    return False
+
+
+# A single byte range, e.g. "bytes=0-", "bytes=100-199" or "bytes=-500" (last 500 bytes).
+SINGLE_RANGE = re.compile(r"bytes=(\d+-\d*|-\d+)")
+
+
+@router.post(
+    "/api/deviations/{deviation_id}/attachments",
+    response_model=AttachmentRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def upload_attachment(
+    deviation_id: int,
+    file: UploadFile,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Add a photo or voice note to a deviation (multipart form, field name `file`).
+
+    Photos: JPEG, PNG, WebP or HEIC, at most 5 per deviation.
+    Voice note: WebM, MP4/M4A or Ogg audio, at most 1 per deviation.
+    Each file at most 10 MB.
+    """
+    # "audio/webm;codecs=opus" -> "audio/webm"
+    declared = (file.content_type or "").split(";")[0].strip().lower()
+    content_type = TYPE_ALIASES.get(declared, declared)
+    if content_type not in ALLOWED_TYPES:
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail=f"File type not allowed: {declared or 'unknown'}",
+        )
+    kind, extension = ALLOWED_TYPES[content_type]
+
+    # Copy the upload into a temp file (in memory up to 1 MB), counting the size as we go.
+    with tempfile.SpooledTemporaryFile(max_size=1024 * 1024) as data:
+        size = 0
+        while chunk := file.file.read(1024 * 1024):
+            size += len(chunk)
+            if size > MAX_FILE_BYTES:
+                raise HTTPException(
+                    status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                    detail="File is larger than 10 MB",
+                )
+            data.write(chunk)
+        if size == 0:
+            raise HTTPException(status_code=400, detail="File is empty")
+
+        data.seek(0)
+        if not content_matches(content_type, data.read(16)):
+            raise HTTPException(
+                status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+                detail=f"File content is not valid {content_type}",
+            )
+        data.seek(0)
+
+        # Lock the deviation row until commit, so parallel uploads can't exceed the limits.
+        deviation = find_visible_deviation(db, user, deviation_id, lock=True)
+        existing = db.scalar(
+            select(func.count())
+            .select_from(Attachment)
+            .where(Attachment.deviation_id == deviation.id, Attachment.kind == kind)
+        )
+        if existing >= MAX_PER_DEVIATION[kind]:
+            limit = MAX_PER_DEVIATION[kind]
+            what = "photos" if kind == AttachmentKind.PHOTO else "voice note"
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"This deviation already has the maximum of {limit} {what}",
+            )
+
+        # Random key: never use the user's filename in storage.
+        key = f"deviations/{deviation.id}/{uuid.uuid4().hex}{extension}"
+        storage.put_file(key, data, content_type)
+
+    attachment = Attachment(
+        deviation_id=deviation.id,
+        kind=kind,
+        storage_key=key,
+        content_type=content_type,
+        size_bytes=size,
+    )
+    try:
+        db.add(attachment)
+        db.commit()
+    except Exception:
+        # Don't leave a file in storage that no row points to.
+        db.rollback()
+        storage.delete_file(key)
+        raise
+    db.refresh(attachment)
+    return attachment
+
+
+def find_visible_attachment(db: Session, user: User, attachment_id: int) -> Attachment:
+    """The attachment if this user may see its deviation, else 404."""
+    attachment = db.get(Attachment, attachment_id)
+    if attachment is None or (
+        user.role != UserRole.ADMIN and attachment.deviation.reporter_id != user.id
+    ):
+        raise HTTPException(status_code=404, detail="Attachment not found")
+    return attachment
+
+
+@router.get(
+    "/api/attachments/{attachment_id}/file",
+    response_class=StreamingResponse,
+    responses={200: {"description": "The file"}, 206: {"description": "Part of the file"}},
+)
+def download_attachment(
+    attachment_id: int,
+    range_header: str | None = Header(default=None, alias="Range"),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """The file itself, for <img> and <audio> tags. Supports byte ranges for audio seeking."""
+    attachment = find_visible_attachment(db, user, attachment_id)
+
+    byte_range = range_header.strip() if range_header else None
+    if byte_range and not SINGLE_RANGE.fullmatch(byte_range):
+        byte_range = None  # unsupported (e.g. multiple ranges): send the whole file
+
+    try:
+        stored = storage.get_file(attachment.storage_key, byte_range)
+    except storage.FileNotFound:
+        logger.error("Attachment %s: file missing in storage", attachment.id)
+        raise HTTPException(status_code=404, detail="Attachment file not found")
+    except storage.InvalidRange:
+        raise HTTPException(
+            status_code=416,  # Range Not Satisfiable
+            detail="Requested range is outside the file",
+            headers={"Content-Range": f"bytes */{attachment.size_bytes}"},
+        )
+
+    headers = {
+        "Content-Length": str(stored.content_length),
+        "Accept-Ranges": "bytes",
+        "Content-Disposition": "inline",
+        "X-Content-Type-Options": "nosniff",   # browser must trust our content type
+        "Cache-Control": "private, max-age=86400",  # files never change (new upload = new id)
+    }
+    if stored.content_range:
+        headers["Content-Range"] = stored.content_range
+
+    return StreamingResponse(
+        stored.chunks,
+        status_code=206 if stored.content_range else 200,
+        media_type=attachment.content_type,
+        headers=headers,
+    )
+
+
+@router.delete("/api/attachments/{attachment_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_attachment(
+    attachment_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Remove a photo or voice note from a deviation (the reporter, or an admin)."""
+    attachment = find_visible_attachment(db, user, attachment_id)
+    key = attachment.storage_key
+
+    # Row first: if deleting the file then fails, we only leave an unused file
+    # behind, never a row pointing to a missing file.
+    db.delete(attachment)
+    db.commit()
+    try:
+        storage.delete_file(key)
+    except Exception:
+        logger.warning("Attachment %s deleted, but its file %s could not be removed", attachment_id, key)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

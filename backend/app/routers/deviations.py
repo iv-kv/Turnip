@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.db import get_db
 from app.deps import get_current_user
@@ -16,7 +16,10 @@ def create_deviation(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Report a new deviation as the signed-in user. Photo upload comes later."""
+    """Report a new deviation as the signed-in user.
+
+    Add photos and a voice note afterwards with POST /api/deviations/{id}/attachments.
+    """
     if db.get(Project, data.project_id) is None:
         raise HTTPException(status_code=404, detail="Project not found")
 
@@ -41,7 +44,11 @@ def list_deviations(
     if user.role != UserRole.ADMIN:
         reporter_id = user.id
 
-    query = select(Deviation).order_by(Deviation.created_at.desc(), Deviation.id.desc())
+    query = (
+        select(Deviation)
+        .options(selectinload(Deviation.attachments))  # one extra query, not one per deviation
+        .order_by(Deviation.created_at.desc(), Deviation.id.desc())
+    )
     if project_id is not None:
         query = query.where(Deviation.project_id == project_id)
     if reporter_id is not None:
@@ -56,7 +63,22 @@ def get_deviation(
     db: Session = Depends(get_db),
 ):
     """One deviation by id. 404 if it doesn't exist or isn't yours (engineers)."""
-    deviation = db.get(Deviation, deviation_id)
+    return find_visible_deviation(db, user, deviation_id)
+
+
+def find_visible_deviation(
+    db: Session, user: User, deviation_id: int, *, lock: bool = False
+) -> Deviation:
+    """The deviation if this user may see it, else 404. Admins see all,
+    engineers only their own. Also used by the attachments endpoints.
+
+    lock=True holds a row lock until commit, so two uploads at the same time
+    can't both slip past the per-deviation attachment limits.
+    """
+    query = select(Deviation).where(Deviation.id == deviation_id)
+    if lock:
+        query = query.with_for_update()
+    deviation = db.scalars(query).first()
     # Same 404 for "not yours" as for "doesn't exist": don't reveal other users' ids.
     if deviation is None or (
         user.role != UserRole.ADMIN and deviation.reporter_id != user.id
