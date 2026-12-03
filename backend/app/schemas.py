@@ -53,7 +53,6 @@ class DeviationRead(BaseModel):
 
     id: int
     title: str
-    photo_path: str | None
     latitude: float | None
     longitude: float | None
     project_id: int
