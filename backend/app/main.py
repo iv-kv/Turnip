@@ -5,6 +5,7 @@ from fastapi import Depends, FastAPI
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app import storage
 from app.config import settings
 from app.db import SessionLocal, get_db
 from app.routers import auth, dev, deviations, projects, users
@@ -16,6 +17,8 @@ logger = logging.getLogger("uvicorn.error")
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Runs once when the app starts (code before yield)."""
+    storage.ensure_bucket()
+
     if settings.seed_demo_data:
         with SessionLocal() as db:
             if seed_demo_data(db):
@@ -37,6 +40,7 @@ if settings.seed_demo_data:
 
 @app.get("/api/health")
 def health(db: Session = Depends(get_db)):
-    """Checks that the API is running and can reach the database."""
+    """Checks that the API is running and can reach the database and file storage."""
     db.execute(text("SELECT 1"))
-    return {"status": "ok", "database": "ok"}
+    storage.check()
+    return {"status": "ok", "database": "ok", "storage": "ok"}
