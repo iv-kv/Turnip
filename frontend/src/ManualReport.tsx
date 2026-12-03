@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getProjects, type Project } from './api'
 import VoiceRecorder from './VoiceRecorder'
 import './ManualReport.css'
@@ -10,6 +10,11 @@ type ManualReportProps = {
 type Step = 'project' | 'method' | 'details' | 'voice' | 'review'
 type ReviewSource = 'details' | 'voice'
 
+type PhotoAttachment = {
+  id: number
+  file: File
+}
+
 const locationPicks = [
   'Stairwell',
   'Shaft',
@@ -19,6 +24,22 @@ const locationPicks = [
   'Floor',
   'Facade',
 ]
+
+function ReportPhoto({ file }: { file: File }) {
+  const imageRef = useRef<HTMLImageElement>(null)
+
+  useEffect(() => {
+    const image = imageRef.current
+    if (!image) return
+
+    const url = URL.createObjectURL(file)
+    image.src = url
+
+    return () => URL.revokeObjectURL(url)
+  }, [file])
+
+  return <img ref={imageRef} alt={file.name} />
+}
 
 export default function ManualReport({ onBack }: ManualReportProps) {
   const [projects, setProjects] = useState<Project[] | null>(null)
@@ -30,6 +51,11 @@ export default function ManualReport({ onBack }: ManualReportProps) {
   const [recording, setRecording] = useState<Blob | null>(null)
   const [step, setStep] = useState<Step>('project')
   const [reviewSource, setReviewSource] = useState<ReviewSource>('details')
+  const [photos, setPhotos] = useState<PhotoAttachment[]>([])
+  const photoDialog = useRef<HTMLDialogElement>(null)
+  const cameraInput = useRef<HTMLInputElement>(null)
+  const galleryInput = useRef<HTMLInputElement>(null)
+  const nextPhotoId = useRef(0)
 
   useEffect(() => {
     let ignore = false
@@ -58,6 +84,20 @@ export default function ManualReport({ onBack }: ManualReportProps) {
     .join(' · ')
   const canReviewVoice = Boolean(trimmedTitle && recording)
   const canReviewDetails = Boolean(trimmedTitle && trimmedDescription)
+
+  const voiceReviewHint =
+    !trimmedTitle && !recording
+      ? 'Add a title and record a voice note to continue.'
+      : !trimmedTitle
+        ? 'Add a title to continue.'
+        : 'Record a voice note to continue.'
+
+  const detailsReviewHint =
+    !trimmedTitle && !trimmedDescription
+      ? 'Add a title and description to continue.'
+      : !trimmedTitle
+        ? 'Add a title to continue.'
+        : 'Add a description to continue.'
 
   const titleField = (
     <div className="login-field">
@@ -97,6 +137,54 @@ export default function ManualReport({ onBack }: ManualReportProps) {
     setStep('review')
   }
 
+  function addPhotos(input: HTMLInputElement) {
+    const files = Array.from(input.files ?? [])
+    input.value = ''
+
+    if (files.length === 0) return
+
+    const attachments = files.map((file) => ({
+      id: nextPhotoId.current++,
+      file,
+    }))
+
+    setPhotos((current) => [...current, ...attachments])
+  }
+
+  const photoPicker = (
+    <div className="manual-photos">
+      <button
+        className="manual-add-photos"
+        type="button"
+        aria-haspopup="dialog"
+        onClick={() => photoDialog.current?.showModal()}
+      >
+        <span aria-hidden="true">＋</span>
+        {photos.length > 0 ? 'Add more photos' : 'Add photos (optional)'}
+      </button>
+
+      {photos.length > 0 && (
+        <ul className="manual-photo-grid" aria-label="Photo preview">
+          {photos.map(({ id, file }, index) => (
+            <li key={id}>
+              <ReportPhoto file={file} />
+              <button
+                className="text-button"
+                type="button"
+                aria-label={`Remove photo ${index + 1}`}
+                onClick={() =>
+                  setPhotos((current) => current.filter((photo) => photo.id !== id))
+                }
+              >
+                Remove
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+
   return (
     <main
       className="workspace-main manual-report"
@@ -107,6 +195,61 @@ export default function ManualReport({ onBack }: ManualReportProps) {
       </button>
 
       <h1 id="manual-report-title">New report</h1>
+
+      <input
+        ref={cameraInput}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        hidden
+        onChange={(event) => addPhotos(event.currentTarget)}
+      />
+      <input
+        ref={galleryInput}
+        type="file"
+        accept="image/*"
+        multiple
+        hidden
+        onChange={(event) => addPhotos(event.currentTarget)}
+      />
+
+      <dialog
+        ref={photoDialog}
+        className="profile-dialog"
+        aria-labelledby="photo-picker-title"
+      >
+        <h2 id="photo-picker-title">Add photos</h2>
+
+        <div className="manual-photo-options">
+          <button
+            className="primary-button"
+            type="button"
+            onClick={() => {
+              photoDialog.current?.close()
+              cameraInput.current?.click()
+            }}
+          >
+            Take a photo
+          </button>
+
+          <button
+            className="primary-button"
+            type="button"
+            onClick={() => {
+              photoDialog.current?.close()
+              galleryInput.current?.click()
+            }}
+          >
+            Choose from gallery
+          </button>
+
+          <form method="dialog">
+            <button className="text-button" type="submit">
+              Cancel
+            </button>
+          </form>
+        </div>
+      </dialog>
 
       {step === 'project' && (
         <>
@@ -233,13 +376,22 @@ export default function ManualReport({ onBack }: ManualReportProps) {
               onRecordingChange={setRecording}
             />
 
+            {photoPicker}
+
             <button
               className="primary-button"
               type="submit"
               disabled={!canReviewVoice}
+              aria-describedby={!canReviewVoice ? 'voice-review-hint' : undefined}
             >
               Review report
             </button>
+
+            {!canReviewVoice && (
+              <p id="voice-review-hint" className="manual-review-hint">
+                {voiceReviewHint}
+              </p>
+            )}
 
             <button
               className="text-button"
@@ -278,12 +430,29 @@ export default function ManualReport({ onBack }: ManualReportProps) {
               />
             </div>
 
+            {photoPicker}
+
             <button
               className="primary-button"
               type="submit"
               disabled={!canReviewDetails}
+              aria-describedby={!canReviewDetails ? 'details-review-hint' : undefined}
             >
               Review report
+            </button>
+
+            {!canReviewDetails && (
+              <p id="details-review-hint" className="manual-review-hint">
+                {detailsReviewHint}
+              </p>
+            )}
+
+            <button
+              className="text-button"
+              type="button"
+              onClick={() => setStep('voice')}
+            >
+              Record a voice note instead
             </button>
           </form>
         </>
@@ -313,6 +482,19 @@ export default function ManualReport({ onBack }: ManualReportProps) {
               </>
             )}
           </dl>
+
+          {photos.length > 0 && (
+            <section aria-labelledby="report-photos-heading">
+              <h3 id="report-photos-heading">Photos</h3>
+              <ul className="manual-photo-grid">
+                {photos.map(({ id, file }) => (
+                  <li key={id}>
+                    <ReportPhoto file={file} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </>
       )}
     </main>
