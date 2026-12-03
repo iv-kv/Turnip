@@ -82,6 +82,8 @@ spread across them (one without a location).
 ```json
 {
   "title": "Crack in foundation wall",
+  "description": "Hairline crack about 1 m long, next to the drain.",
+  "location": "Building A, basement",
   "latitude": 59.8961,
   "longitude": 10.6268,
   "project_id": 1
@@ -91,12 +93,19 @@ spread across them (one without a location).
 | Field | Rules |
 |---|---|
 | `title` | Required, 1–200 characters, not only spaces (spaces around it are trimmed) |
+| `description` | Optional, max 2000 characters. What happened. Leave out when the user sent a voice note instead |
+| `location` | Optional, max 200 characters. Where on site, **as text** the user typed or picked |
 | `latitude` | Optional, −90 to 90 (decimal degrees, from `navigator.geolocation`) |
 | `longitude` | Optional, −180 to 180 |
 | `project_id` | Required, must be an existing project (else 404 `Project not found`) |
 
-**Location is optional, but as a pair:** send both `latitude` and `longitude`, or leave
-both out (e.g. the user denied GPS). Only one of them → 422. Without location, both are
+`description` and `location` are trimmed. Empty or only spaces is stored as `null`.
+
+**Two kinds of location:** `location` is text for people to read. `latitude` +
+`longitude` is the GPS point. Use either, both or neither.
+
+**GPS is optional, but as a pair:** send both `latitude` and `longitude`, or leave
+both out (e.g. the user denied GPS). Only one of them → 422. Without GPS, both are
 `null` in responses.
 
 Photos and a voice note are added **after** creating the deviation, one file per request
@@ -174,7 +183,9 @@ const response = await fetch(`/api/deviations/${deviationId}/attachments`, {
 |---|---|---|
 | `id` | number | |
 | `title` | text, max 200 | |
-| `latitude` | number or `null` | −90 to 90. Both set or both `null` |
+| `description` | text, max 2000, or `null` | What happened |
+| `location` | text, max 200, or `null` | Where on site, as text, e.g. `Building A, 3rd floor` |
+| `latitude` | number or `null` | GPS, −90 to 90. Both set or both `null` |
 | `longitude` | number or `null` | −180 to 180 |
 | `project_id` | number | → projects |
 | `reporter_id` | number | → users (who reported it) |

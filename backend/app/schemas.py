@@ -35,6 +35,9 @@ class DeviationCreate(BaseModel):
     """What the client sends to report a new deviation."""
 
     title: str = Field(min_length=1, max_length=200)
+    # Optional text fields. Blank ("" or only spaces) is stored as null.
+    description: str | None = Field(default=None, max_length=2000)
+    location: str | None = Field(default=None, max_length=200)  # e.g. "Building A, 3rd floor"
     # Optional GPS point: send both or neither.
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude: float | None = Field(default=None, ge=-180, le=180)
@@ -47,6 +50,13 @@ class DeviationCreate(BaseModel):
         if not value:
             raise ValueError("Title must not be blank")
         return value
+
+    @field_validator("description", "location")
+    @classmethod
+    def blank_to_none(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return value.strip() or None
 
     @model_validator(mode="after")
     def location_is_complete(self):
@@ -78,6 +88,8 @@ class DeviationRead(BaseModel):
 
     id: int
     title: str
+    description: str | None
+    location: str | None
     latitude: float | None
     longitude: float | None
     project_id: int

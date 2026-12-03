@@ -27,6 +27,8 @@ export type Attachment = {
 export type Deviation = {
   id: number
   title: string
+  description: string | null
+  location: string | null // where on site, as text (GPS is latitude/longitude)
   latitude: number | null
   longitude: number | null
   project_id: number
