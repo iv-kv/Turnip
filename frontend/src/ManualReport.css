@@ -128,3 +128,88 @@
   outline: 2px solid #365747;
   outline-offset: 2px;
 }
+
+.manual-report audio,
+.solution-case audio {
+  max-width: 100%;
+}
+
+.manual-report-summary + .primary-button {
+  margin-top: 20px;
+}
+
+.manual-add-photos {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid #cbd6c9;
+  border-radius: 10px;
+  background: #faf8f4;
+  color: #244235;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.manual-add-photos:enabled:hover {
+  background: #e8eee5;
+}
+
+.manual-add-photos:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.manual-photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(120px, 100%), 1fr));
+  gap: 12px;
+  max-width: 420px;
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.manual-photo-grid li {
+  min-width: 0;
+}
+
+.manual-photo-grid img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  border-radius: 10px;
+  background: #e8eee5;
+}
+
+.manual-report-summary dd {
+  min-width: 0;
+}
+
+.manual-report .profile-dialog > h2 {
+  margin: 0;
+}
+
+.manual-photo-options {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.manual-photo-options > button {
+  width: 100%;
+}
+
+.manual-photo-options form {
+  display: flex;
+  justify-content: center;
+  margin: 0;
+}
+
+.manual-photo-options .text-button {
+  min-height: 44px;
+}
