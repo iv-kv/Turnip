@@ -9,8 +9,8 @@ from sqlalchemy.orm import Session
 from app import storage
 from app.config import settings
 from app.db import SessionLocal, get_db
-from app.routers import attachments, auth, dev, deviations, projects, users
-from app.seed import seed_demo_data
+from app.routers import attachments, auth, dev, deviations, projects, site_spots, users
+from app.seed import seed_demo_data, seed_demo_site_spots
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -26,6 +26,8 @@ async def lifespan(app: FastAPI):
                 logger.info("Seeded demo data into empty database")
             else:
                 logger.info("Database not empty, skipping demo data")
+            if spots := seed_demo_site_spots(db):
+                logger.info("Seeded %d demo site spots", spots)
     yield
 
 
@@ -36,6 +38,7 @@ app.include_router(projects.router)
 app.include_router(users.router)
 app.include_router(deviations.router)
 app.include_router(attachments.router)
+app.include_router(site_spots.router)
 if settings.seed_demo_data:
     app.include_router(dev.router)
 

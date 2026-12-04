@@ -213,3 +213,18 @@
 .manual-photo-options .text-button {
   min-height: 44px;
 }
+/* Where a report started from a QR scan: project and spot, already filled in. */
+.manual-report-spot {
+  display: grid;
+  gap: 2px;
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border: 1px solid #a7b2a9;
+  border-radius: 10px;
+  background: #f3f0eb;
+  color: #1e2822;
+}
+
+.manual-report-spot span {
+  font-size: 0.85rem;
+}

@@ -21,6 +21,18 @@ class ProjectRead(BaseModel):
     created_at: datetime
 
 
+class SiteSpotRead(BaseModel):
+    """A QR spot on site: what a scan fills into a new report."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    label: str
+    latitude: float | None
+    longitude: float | None
+    project: ProjectRead
+
+
 class UserRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

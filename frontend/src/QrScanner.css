@@ -1,0 +1,49 @@
+.qr-scanner-view {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  max-width: 480px;
+  aspect-ratio: 1;
+  margin-top: 20px;
+  border-radius: 16px;
+  background: #1e2822;
+}
+
+.qr-scanner-view video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Square guide in the middle of the preview: where to hold the code. */
+.qr-scanner-frame {
+  position: absolute;
+  inset: 18%;
+  border: 3px solid rgba(255, 255, 255, 0.85);
+  border-radius: 14px;
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+}
+
+.qr-scanner-status {
+  min-height: 1.5em;
+  margin-top: 14px;
+  color: #1e2822;
+}
+
+.qr-scanner-debug {
+  margin-top: 4px;
+  color: #6b6375;
+  font-size: 0.8rem;
+}
+
+.qr-scanner-error {
+  display: grid;
+  gap: 16px;
+  max-width: 480px;
+  margin-top: 20px;
+}
+
+.qr-scanner .primary-button {
+  min-height: 54px;
+}

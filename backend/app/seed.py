@@ -3,7 +3,7 @@ from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import Deviation, Project, User, UserRole
+from app.models import Deviation, Project, SiteSpot, User, UserRole
 from app.security import hash_password
 
 DEMO_PROJECTS = ["Fornebu school", "Bjørvika tower", "Lysaker bridge"]
@@ -26,6 +26,16 @@ DEMO_DEVIATIONS = [
     ("Water leak in basement", 59.9069, 10.7556, "Bjørvika tower", "ola@turnip.test"),
     ("Damaged expansion joint", 59.9118, 10.6382, "Lysaker bridge", "sofie@turnip.test"),
     ("Paint damage in stairwell", None, None, "Lysaker bridge", "emil@turnip.test"),
+]
+
+# (project name, label, latitude, longitude): places with a QR code on site.
+DEMO_SITE_SPOTS = [
+    ("Fornebu school", "Main entrance", 59.8960, 10.6270),
+    ("Fornebu school", "Block A, 3rd floor", 59.8962, 10.6266),
+    ("Bjørvika tower", "Receiving area", 59.9070, 10.7559),
+    ("Bjørvika tower", "Block B, roof", 59.9073, 10.7563),
+    ("Lysaker bridge", "North abutment", 59.9120, 10.6380),
+    ("Lysaker bridge", "Site office", None, None),
 ]
 
 
@@ -64,3 +74,26 @@ def seed_demo_data(db: Session) -> bool:
     )
     db.commit()
     return True
+
+
+def seed_demo_site_spots(db: Session) -> int:
+    """Add the demo QR spots if there are none yet, for demo projects that exist.
+
+    Separate from seed_demo_data, so a database seeded before spots existed gets them too.
+    Returns how many spots it added.
+    """
+    if db.scalar(select(exists().where(SiteSpot.id.is_not(None)))):
+        return 0
+
+    projects = {
+        project.name: project
+        for project in db.scalars(select(Project).where(Project.name.in_(DEMO_PROJECTS)))
+    }
+    spots = [
+        SiteSpot(project=projects[project], label=label, latitude=lat, longitude=lon)
+        for project, label, lat, lon in DEMO_SITE_SPOTS
+        if project in projects
+    ]
+    db.add_all(spots)
+    db.commit()
+    return len(spots)
