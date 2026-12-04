@@ -1,11 +1,25 @@
-import { useEffect, useRef, useState } from 'react'
-import { getDeviations, getProjects, type Deviation, type Project, type User } from './api'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import {
+  ApiError,
+  getDeviations,
+  getSiteSpot,
+  getProjects,
+  type Deviation,
+  type Project,
+  type SiteSpot,
+  type User,
+} from './api'
 import ManualReport from './ManualReport'
+import QrScanner from './QrScanner'
 import './Workspace.css'
 
 type WorkspaceProps = {
   user: User
   onSignOut: () => void
+  /** Spot code from a QR link the app was opened with (/scan/<code>). */
+  scanCode?: string | null
+  /** Called once scanCode has been looked up, whether it was found or not. */
+  onScanCodeUsed?: () => void
 }
 
 type ReportsState =
@@ -13,7 +27,7 @@ type ReportsState =
   | { kind: 'error' }
   | { kind: 'loaded'; deviations: Deviation[] }
 
-type View = 'home' | 'location' | 'manual' | 'reports' | 'solutions'
+type View = 'home' | 'location' | 'scan' | 'manual' | 'reports' | 'solutions'
 
 const headings = {
   location: 'Where did it happen?',
@@ -58,10 +72,20 @@ const demoReportStatuses: Partial<Record<string, 'Sent' | 'Seen' | 'Handled'>> =
   'Crack in foundation wall': 'Handled',
 }
 
-export default function Workspace({ user, onSignOut }: WorkspaceProps) {
+export default function Workspace({
+  user,
+  onSignOut,
+  scanCode,
+  onScanCodeUsed,
+}: WorkspaceProps) {
   const [reports, setReports] = useState<ReportsState>({ kind: 'loading' })
   const [projects, setProjects] = useState<Project[]>([])
-  const [view, setView] = useState<View>('home')
+  const [view, setView] = useState<View>(scanCode ? 'location' : 'home')
+  // The QR spot a report is being made from; null for a report entered manually.
+  const [spot, setSpot] = useState<SiteSpot | null>(null)
+  // Shown on the location screen while a QR link opens, or why it couldn't.
+  const [scanNotice, setScanNotice] = useState(scanCode ? 'Opening the QR code…' : '')
+  const scanCodeUsed = useEffectEvent(() => onScanCodeUsed?.())
   const [search, setSearch] = useState('')
   const [showAllSolutions, setShowAllSolutions] = useState(false)
   const [reportSearch, setReportSearch] = useState('')
@@ -79,6 +103,36 @@ export default function Workspace({ user, onSignOut }: WorkspaceProps) {
       ignore = true
     }
   }, [user.id])
+
+  // Opened from a QR link: look the spot up and go straight to its report.
+  useEffect(() => {
+    if (!scanCode) return
+
+    let ignore = false
+
+    getSiteSpot(scanCode)
+      .then((scanned) => {
+        if (ignore) return
+        setSpot(scanned)
+        setScanNotice('')
+        setView('manual')
+      })
+      .catch((error) => {
+        if (ignore) return
+        setScanNotice(
+          error instanceof ApiError && error.status === 404
+            ? 'This QR code is not registered in Turnip. Scan another one or enter the location manually.'
+            : 'Could not open the QR code. Check your connection, or enter the location manually.',
+        )
+      })
+      .finally(() => {
+        if (!ignore) scanCodeUsed()
+      })
+
+    return () => {
+      ignore = true
+    }
+  }, [scanCode])
 
   useEffect(() => {
     if (view !== 'reports') return
@@ -190,8 +244,18 @@ export default function Workspace({ user, onSignOut }: WorkspaceProps) {
         </button>
       </dialog>
 
-      {view === 'manual' ? (
+      {view === 'scan' ? (
+        <QrScanner
+          onBack={() => setView('location')}
+          onSpot={(scanned) => {
+            setSpot(scanned)
+            setView('manual')
+          }}
+        />
+      ) : view === 'manual' ? (
         <ManualReport
+          key={spot?.id ?? 'manual'}
+          spot={spot ?? undefined}
           onBack={() => setView('location')}
           onReportSent={(report) => {
             setReports((current) => ({
@@ -275,11 +339,20 @@ export default function Workspace({ user, onSignOut }: WorkspaceProps) {
                 Choose how to add the location to your report.
               </p>
 
+              {scanNotice && (
+                <p className="workspace-scan-notice" role="status">
+                  {scanNotice}
+                </p>
+              )}
+
               <div className="workspace-actions">
                 <button
                   className="workspace-card workspace-card-primary"
                   type="button"
-                  disabled
+                  onClick={() => {
+                    setScanNotice('')
+                    setView('scan')
+                  }}
                 >
                   <span className="workspace-qr" aria-hidden="true">
                     <span />
@@ -289,7 +362,7 @@ export default function Workspace({ user, onSignOut }: WorkspaceProps) {
                   </span>
                   <span className="workspace-card-copy">
                     <strong>Scan QR code</strong>
-                    <span>QR scanning is shown for preview.</span>
+                    <span>Fill in the project and location from a site QR code.</span>
                   </span>
                   <span aria-hidden="true">→</span>
                 </button>
@@ -297,7 +370,11 @@ export default function Workspace({ user, onSignOut }: WorkspaceProps) {
                 <button
                   className="workspace-card workspace-card-primary"
                   type="button"
-                  onClick={() => setView('manual')}
+                  onClick={() => {
+                    setScanNotice('')
+                    setSpot(null)
+                    setView('manual')
+                  }}
                 >
                   <span className="workspace-document" aria-hidden="true">✎</span>
                   <span className="workspace-card-copy">

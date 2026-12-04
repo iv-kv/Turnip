@@ -5,6 +5,7 @@ import {
   uploadDeviationAttachment,
   type Deviation,
   type Project,
+  type SiteSpot,
 } from './api'
 import VoiceRecorder from './VoiceRecorder'
 import './ManualReport.css'
@@ -12,6 +13,9 @@ import './ManualReport.css'
 type ManualReportProps = {
   onBack: () => void
   onReportSent?: (report: Deviation) => void
+  /** Set when the report starts from a scanned QR code: its project and
+   * location are filled in and the project step is skipped. */
+  spot?: SiteSpot
 }
 
 type Step = 'project' | 'method' | 'details' | 'review' | 'sent'
@@ -90,16 +94,17 @@ function MediaPreview({ file }: { file: Blob }) {
 export default function ManualReport({
   onBack,
   onReportSent,
+  spot,
 }: ManualReportProps) {
   const [projects, setProjects] = useState<Project[] | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
   const [projectId, setProjectId] = useState('')
-  const [location, setLocation] = useState('')
+  const [location, setLocation] = useState(spot?.label ?? '')
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [recording, setRecording] = useState<Blob | null>(null)
   const [photos, setPhotos] = useState<Photo[]>([])
-  const [step, setStep] = useState<Step>('project')
+  const [step, setStep] = useState<Step>(spot ? 'method' : 'project')
   const [photoError, setPhotoError] = useState('')
   const [sendError, setSendError] = useState('')
   const [isSending, setIsSending] = useState(false)
@@ -113,6 +118,9 @@ export default function ManualReport({
   const submission = useRef<Submission | null>(null)
 
   useEffect(() => {
+    // A QR spot already says which project it is.
+    if (spot) return
+
     let ignore = false
 
     getProjects()
@@ -126,11 +134,10 @@ export default function ManualReport({
     return () => {
       ignore = true
     }
-  }, [])
+  }, [spot])
 
-  const selectedProject = projects?.find(
-    (project) => String(project.id) === projectId,
-  )
+  const selectedProject =
+    spot?.project ?? projects?.find((project) => String(project.id) === projectId)
   const trimmedLocation = location.trim()
   const trimmedTitle = title.trim()
   const trimmedDescription = description.trim()
@@ -167,7 +174,8 @@ export default function ManualReport({
         onBack()
         break
       case 'method':
-        setStep('project')
+        if (spot) onBack()
+        else setStep('project')
         break
       case 'details':
         setStep('method')
@@ -237,6 +245,9 @@ export default function ManualReport({
           title: trimmedTitle,
           description: trimmedDescription || undefined,
           location: trimmedLocation || undefined,
+          // The spot's GPS point, when the QR spot has one.
+          latitude: spot?.latitude ?? undefined,
+          longitude: spot?.longitude ?? undefined,
         })
 
         submission.current = { report, remainingUploads }
@@ -453,6 +464,13 @@ export default function ManualReport({
 
       {step === 'method' && (
         <>
+          {spot && (
+            <p className="manual-report-spot" role="status">
+              <span>From QR code</span>
+              <strong>{reportContext}</strong>
+            </p>
+          )}
+
           <h2>Describe the deviation</h2>
           <p className="workspace-intro">
             Add a description, a voice note, photos, or a combination.

@@ -1,4 +1,5 @@
 import enum
+import secrets
 from datetime import datetime
 
 from sqlalchemy import (
@@ -28,6 +29,42 @@ class Project(Base):
     )
 
     deviations: Mapped[list["Deviation"]] = relationship(back_populates="project")
+    site_spots: Mapped[list["SiteSpot"]] = relationship(
+        back_populates="project", order_by="SiteSpot.label"
+    )
+
+
+def new_spot_code() -> str:
+    """A URL-safe random token, 22 characters (128 bits): not guessable from other codes."""
+    return secrets.token_urlsafe(16)
+
+
+class SiteSpot(Base):
+    """A fixed place on a project site with a QR code on it, e.g. "Block A, 3rd floor".
+    Scanning the QR fills in the project and location of a new report."""
+
+    __tablename__ = "site_spots"
+    __table_args__ = (
+        CheckConstraint("latitude BETWEEN -90 AND 90", name="latitude_range"),
+        CheckConstraint("longitude BETWEEN -180 AND 180", name="longitude_range"),
+        CheckConstraint("(latitude IS NULL) = (longitude IS NULL)", name="location_complete"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
+    # Shown to the engineer and copied into the report's location text.
+    label: Mapped[str] = mapped_column(String(200))
+    # Random token printed in the QR code. The QR image itself is not stored:
+    # it is generated from this code on demand, so it can always be reprinted.
+    code: Mapped[str] = mapped_column(String(64), unique=True, default=new_spot_code)
+    # Optional GPS point of the spot, copied into the report. Both set or both NULL.
+    latitude: Mapped[float | None] = mapped_column(Float)
+    longitude: Mapped[float | None] = mapped_column(Float)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+    project: Mapped[Project] = relationship(back_populates="site_spots")
 
 
 class UserRole(str, enum.Enum):

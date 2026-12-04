@@ -42,6 +42,8 @@ type CreateDeviationInput = {
   project_id: number
   description?: string
   location?: string
+  latitude?: number
+  longitude?: number
 }
 
 /** Thrown when the API answers with an error status (4xx/5xx). */
@@ -151,4 +153,20 @@ export type Project = {
 
 export function getProjects(): Promise<Project[]> {
   return request<Project[]>('/api/projects')
+}
+
+// --- QR spots ---
+
+/** A fixed place on a project site with a QR code on it. */
+export type SiteSpot = {
+  id: number
+  label: string
+  latitude: number | null
+  longitude: number | null
+  project: Project
+}
+
+/** Looks up a scanned QR code. Throws ApiError 404 for an unknown code. */
+export function getSiteSpot(code: string): Promise<SiteSpot> {
+  return request<SiteSpot>(`/api/site-spots/${encodeURIComponent(code)}`)
 }

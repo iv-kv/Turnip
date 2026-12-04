@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError, getMe, login, logout, setUnauthorizedHandler, type User } from './api'
+import { spotCodeFromPath } from './scanLink'
 import Workspace from './Workspace'
 import './App.css'
 
@@ -21,9 +22,14 @@ const aboutBackLabels: Record<AboutReturnView, string> = {
 }
 
 function App() {
-  const [view, setView] = useState<View>('welcome')
+  // Opened from a QR code with the phone's camera app: /scan/<code>.
+  // Kept until Workspace has looked it up, also across signing in.
+  const [scanCode, setScanCode] = useState(() => spotCodeFromPath(window.location.pathname))
+  const [view, setView] = useState<View>(() => (scanCode ? 'signin' : 'welcome'))
   const [aboutReturnView, setAboutReturnView] = useState<AboutReturnView>('signin')
-  const [status, setStatus] = useState('')
+  const [status, setStatus] = useState(() =>
+    scanCode ? 'Sign in to report a deviation from this QR code.' : '',
+  )
   const [user, setUser] = useState<User | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isRestoring, setIsRestoring] = useState(true)
@@ -124,6 +130,12 @@ function App() {
     return (
       <Workspace
         user={user}
+        scanCode={scanCode}
+        onScanCodeUsed={() => {
+          setScanCode(null)
+          // Back to "/", so a reload doesn't open the same QR code again.
+          window.history.replaceState(null, '', '/')
+        }}
         onSignOut={() => {
           logout().catch(() => { }) // cookie expires on its own if this fails
           setUser(null)
