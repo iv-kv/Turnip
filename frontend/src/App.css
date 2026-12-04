@@ -114,6 +114,11 @@ body {
   background: var(--deep-green);
 }
 
+.primary-button:disabled {
+  opacity: .7;
+  cursor: progress;
+}
+
 .welcome-enter {
   display: inline-flex;
   align-items: center;
@@ -126,6 +131,11 @@ body {
 
 .welcome-enter:is(:hover, :focus-visible) span {
   transform: translateX(5px);
+}
+
+.welcome-read-more {
+  margin-top: 24px;
+  text-align: center;
 }
 
 .text-button {
@@ -299,6 +309,72 @@ body {
   }
 }
 
+@media (max-width: 600px) {
+  .login-layout,
+  .login-layout[data-view='welcome'] {
+    grid-template-rows: auto;
+  }
+
+  .login-layout .login-visual {
+    display: none;
+  }
+
+  .login-panel {
+    min-width: 0;
+  }
+
+  .login-logo {
+    margin-inline: auto;
+  }
+
+  .login-panel h1,
+  .login-panel .login-intro {
+    text-align: center;
+  }
+
+  .login-panel .login-form {
+    text-align: left;
+  }
+
+  .login-layout[data-view='welcome'] .login-panel {
+    padding-top: clamp(48px, 10svh, 84px);
+    text-align: center;
+  }
+
+  .login-layout[data-view='welcome'] .login-logo {
+    width: min(168px, 100%);
+  }
+
+  .login-layout[data-view='welcome'] .login-panel h1 {
+    margin-top: 40px;
+  }
+
+  .login-layout[data-view='welcome'] .login-panel > .login-intro {
+    margin: 40px 0 0;
+  }
+
+  .login-layout[data-view='welcome'] .welcome-enter {
+    justify-content: center;
+    width: min(100%, 320px);
+    margin-top: 32px;
+  }
+
+  .login-layout[data-view='welcome'] .welcome-read-more {
+    margin-top: clamp(96px, 17svh, 144px);
+  }
+
+  .login-layout[data-view='welcome'] .welcome-mantra {
+    margin: 0 0 12px;
+    color: #4e5b53;
+    font-size: .875rem;
+    line-height: 1.5;
+  }
+
+  .login-layout[data-view='welcome'] .welcome-read-more .login-account {
+    margin-top: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .login-layout,
   .login-visual::after,
@@ -309,8 +385,4 @@ body {
   .login-visual video {
     display: none;
   }
-}
-.primary-button:disabled {
-  opacity: .7;
-  cursor: progress;
 }

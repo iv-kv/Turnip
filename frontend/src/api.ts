@@ -37,6 +37,13 @@ export type Deviation = {
   attachments: Attachment[]
 }
 
+type CreateDeviationInput = {
+  title: string
+  project_id: number
+  description?: string
+  location?: string
+}
+
 /** Thrown when the API answers with an error status (4xx/5xx). */
 export class ApiError extends Error {
   status: number
@@ -49,34 +56,39 @@ export class ApiError extends Error {
 
 // --- Session ---
 // The login token lives in an HttpOnly cookie set by the backend. JavaScript
-// can't read it (so injected scripts can't steal it); the browser sends it
-// automatically on every /api request, since the API is on the same origin.
+// can't read it; the browser sends it on same-origin /api requests.
 
-// Called when the API says the session is missing/expired (401), so the app
-// can return to the sign-in screen. Set by App.
 let onUnauthorized: () => void = () => {}
 
 export function setUnauthorizedHandler(handler: () => void) {
   onUnauthorized = handler
 }
 
-// These answer 401 as a normal result (wrong password / not signed in yet),
-// not as "your session expired".
+// A 401 from these endpoints can mean wrong credentials or no active session.
 const NO_SESSION_EXPECTED = ['/api/auth/login', '/api/auth/me']
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const headers = new Headers(init?.headers)
+
+  if (typeof init?.body === 'string' && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json')
+  }
+
   const response = await fetch(path, {
     ...init,
-    headers: { 'Content-Type': 'application/json', ...init?.headers },
+    headers,
   })
+
   if (response.status === 401 && !NO_SESSION_EXPECTED.includes(path)) {
     onUnauthorized()
   }
+
   if (!response.ok) {
     const body = await response.json().catch(() => null)
     const detail = typeof body?.detail === 'string' ? body.detail : response.statusText
     throw new ApiError(response.status, detail)
   }
+
   if (response.status === 204) return undefined as T
   return response.json() as Promise<T>
 }
@@ -101,9 +113,34 @@ export function getMe(): Promise<User> {
 
 export function getDeviations(filter: { reporterId?: number } = {}): Promise<Deviation[]> {
   const params = new URLSearchParams()
-  if (filter.reporterId !== undefined) params.set('reporter_id', String(filter.reporterId))
+
+  if (filter.reporterId !== undefined) {
+    params.set('reporter_id', String(filter.reporterId))
+  }
+
   const query = params.toString()
   return request<Deviation[]>(`/api/deviations${query ? `?${query}` : ''}`)
+}
+
+export function createDeviation(input: CreateDeviationInput): Promise<Deviation> {
+  return request<Deviation>('/api/deviations', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+}
+
+export function uploadDeviationAttachment(
+  deviationId: number,
+  file: Blob,
+  filename: string,
+): Promise<Attachment> {
+  const form = new FormData()
+  form.append('file', file, filename)
+
+  return request<Attachment>(`/api/deviations/${deviationId}/attachments`, {
+    method: 'POST',
+    body: form,
+  })
 }
 
 export type Project = {

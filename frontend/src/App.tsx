@@ -12,7 +12,13 @@ const headings = {
 }
 
 type View = keyof typeof headings
-type AboutReturnView = 'signin' | 'account'
+type AboutReturnView = 'welcome' | 'signin' | 'account'
+
+const aboutBackLabels: Record<AboutReturnView, string> = {
+  welcome: 'Back to welcome',
+  signin: 'Back to sign in',
+  account: 'Back to sign up',
+}
 
 function App() {
   const [view, setView] = useState<View>('welcome')
@@ -159,7 +165,7 @@ function App() {
             onClick={() => openView(aboutReturnView)}
           >
             <span aria-hidden="true">←</span>{' '}
-            {aboutReturnView === 'account' ? 'Back to sign up' : 'Back to sign in'}
+            {aboutBackLabels[aboutReturnView]}
           </button>
         )}
 
@@ -170,13 +176,21 @@ function App() {
         {view === 'welcome' && (
           <>
             <p className="login-intro">Sign in to get started.</p>
+
             <button
               className="primary-button welcome-enter"
               type="button"
               onClick={() => openView('signin')}
             >
-              Sign in <span aria-hidden="true">→</span>
+              Sign in
             </button>
+
+            <div className="welcome-read-more">
+              <p className="welcome-mantra">
+                Learn from the past. Build for the future.
+              </p>
+              {readMoreLink('welcome')}
+            </div>
           </>
         )}
 

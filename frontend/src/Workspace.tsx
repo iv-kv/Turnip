@@ -191,7 +191,21 @@ export default function Workspace({ user, onSignOut }: WorkspaceProps) {
       </dialog>
 
       {view === 'manual' ? (
-        <ManualReport onBack={() => setView('location')} />
+        <ManualReport
+          onBack={() => setView('location')}
+          onReportSent={(report) => {
+            setReports((current) => ({
+              kind: 'loaded',
+              deviations: [
+                report,
+                ...(current.kind === 'loaded'
+                  ? current.deviations.filter((item) => item.id !== report.id)
+                  : []),
+              ],
+            }))
+            setReportSearch('')
+          }}
+        />
       ) : (
         <main className="workspace-main" aria-labelledby="workspace-title">
           {view !== 'home' && (
@@ -354,36 +368,70 @@ export default function Workspace({ user, onSignOut }: WorkspaceProps) {
                   const demoStatus = demoReportStatuses[report.title]
                   const project = projects.find((item) => item.id === report.project_id)
                   const { latitude, longitude } = report
+
                   const location =
-                    latitude !== null && longitude !== null
+                    report.location?.trim() ||
+                    (latitude !== null && longitude !== null
                       ? `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`
-                      : 'Location not recorded'
+                      : 'Location not recorded')
+
+                  const description = report.description?.trim()
+                  const attachments = report.attachments ?? []
+                  const photos = attachments.filter((attachment) => attachment.kind === 'photo')
+                  const voiceNote = attachments.find((attachment) => attachment.kind === 'audio')
 
                   return (
-                    <div className="solution-case my-report-item" key={report.id}>
-                      <div className="solution-case-copy">
-                        <strong>{report.title}</strong>
-                        <span>
-                          {project && `${project.name} · `}
-                          {location}
+                    <details className="solution-case" key={report.id}>
+                      <summary>
+                        <span className="solution-case-copy">
+                          <strong>{report.title}</strong>
+                          <span>
+                            {project && `${project.name} · `}
+                            {location}
+                          </span>
+                          <span>
+                            Reported on{' '}
+                            <time dateTime={report.created_at}>
+                              {new Date(report.created_at).toLocaleDateString()}
+                            </time>
+                          </span>
                         </span>
-                        <span>
-                          Reported on{' '}
-                          <time dateTime={report.created_at}>
-                            {new Date(report.created_at).toLocaleDateString()}
-                          </time>
-                        </span>
-                      </div>
 
-                      {demoStatus && (
-                        <span
-                          className="solution-status"
-                          data-status={demoStatus.toLowerCase()}
-                        >
-                          {demoStatus}
-                        </span>
+                        {demoStatus && (
+                          <span
+                            className="solution-status"
+                            data-status={demoStatus.toLowerCase()}
+                          >
+                            {demoStatus}
+                          </span>
+                        )}
+                      </summary>
+
+                      {description && <p>{description}</p>}
+
+                      {voiceNote && (
+                        <audio
+                          controls
+                          preload="none"
+                          src={voiceNote.url}
+                          aria-label="Report voice note"
+                        />
                       )}
-                    </div>
+
+                      {photos.length > 0 && (
+                        <ul className="manual-photo-grid" aria-label="Report photos">
+                          {photos.map((photo, index) => (
+                            <li key={photo.id}>
+                              <img src={photo.url} alt={`Report photo ${index + 1}`} />
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+
+                      {!description && !voiceNote && photos.length === 0 && (
+                        <p>No additional details are available for this report.</p>
+                      )}
+                    </details>
                   )
                 })}
               </div>
