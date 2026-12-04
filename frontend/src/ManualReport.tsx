@@ -103,6 +103,7 @@ export default function ManualReport({
   const [photoError, setPhotoError] = useState('')
   const [sendError, setSendError] = useState('')
   const [isSending, setIsSending] = useState(false)
+  const [hasSavedReport, setHasSavedReport] = useState(false)
 
   const photoDialog = useRef<HTMLDialogElement>(null)
   const cameraInput = useRef<HTMLInputElement>(null)
@@ -239,6 +240,7 @@ export default function ManualReport({
         })
 
         submission.current = { report, remainingUploads }
+        setHasSavedReport(true)
       }
 
       const current = submission.current
@@ -317,7 +319,7 @@ export default function ManualReport({
           className="text-button login-back"
           type="button"
           onClick={goBack}
-          disabled={isSending || (step === 'review' && Boolean(submission.current))}
+          disabled={isSending || (step === 'review' && hasSavedReport)}
         >
           <span aria-hidden="true">←</span> Back
         </button>
@@ -643,7 +645,7 @@ export default function ManualReport({
           >
             {isSending
               ? 'Sending…'
-              : submission.current
+              : hasSavedReport
                 ? 'Retry uploads'
                 : 'Send report'}
           </button>
