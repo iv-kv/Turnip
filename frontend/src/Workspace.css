@@ -96,6 +96,16 @@
   gap: 14px;
 }
 
+/* Opening a QR link, or why it couldn't be opened. */
+.workspace-scan-notice {
+  margin: -12px 0 20px;
+  padding: 12px 14px;
+  border: 1px solid #a7b2a9;
+  border-radius: 10px;
+  background: #f3f0eb;
+  color: #1e2822;
+}
+
 .workspace-card {
   box-sizing: border-box;
   display: grid;

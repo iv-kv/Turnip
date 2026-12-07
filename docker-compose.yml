@@ -68,6 +68,9 @@ services:
     environment:
       API_PROXY_TARGET: http://backend:8000   # Vite forwards /api/* here
       VITE_USE_POLLING: "true"                 # file changes from Windows reach the container
+      # true = https://<laptop-ip>:5173 with a self-signed certificate, for
+      # testing on a phone (its camera needs HTTPS). localhost then needs https too.
+      VITE_HTTPS: ${VITE_HTTPS:-false}
     ports:
       - "5173:5173"
     volumes:

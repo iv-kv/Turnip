@@ -1,14 +1,39 @@
-import { useEffect, useState } from 'react'
-import { getProjects, type Project } from './api'
+import { useEffect, useRef, useState } from 'react'
+import {
+  createDeviation,
+  getProjects,
+  uploadDeviationAttachment,
+  type Deviation,
+  type Project,
+  type SiteSpot,
+} from './api'
 import VoiceRecorder from './VoiceRecorder'
 import './ManualReport.css'
 
 type ManualReportProps = {
   onBack: () => void
+  onReportSent?: (report: Deviation) => void
+  /** Set when the report starts from a scanned QR code: its project and
+   * location are filled in and the project step is skipped. */
+  spot?: SiteSpot
 }
 
-type Step = 'project' | 'method' | 'details' | 'voice' | 'review'
-type ReviewSource = 'details' | 'voice'
+type Step = 'project' | 'method' | 'details' | 'review' | 'sent'
+
+type Photo = {
+  id: number
+  file: File
+}
+
+type PendingUpload = {
+  file: Blob
+  filename: string
+}
+
+type Submission = {
+  report: Deviation
+  remainingUploads: PendingUpload[]
+}
 
 const locationPicks = [
   'Stairwell',
@@ -20,18 +45,82 @@ const locationPicks = [
   'Facade',
 ]
 
-export default function ManualReport({ onBack }: ManualReportProps) {
+const maxPhotos = 5
+const maxFileSize = 10 * 1024 * 1024
+const photoTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/heic']
+
+const audioExtensions: Record<string, string> = {
+  'audio/webm': 'webm',
+  'audio/mp4': 'mp4',
+  'audio/ogg': 'ogg',
+}
+
+function MediaPreview({ file }: { file: Blob }) {
+  const mediaRef = useRef<HTMLImageElement | HTMLAudioElement | null>(null)
+  const isAudio = !(file instanceof File)
+
+  useEffect(() => {
+    const media = mediaRef.current
+    if (!media) return
+
+    const url = URL.createObjectURL(file)
+    media.src = url
+
+    return () => URL.revokeObjectURL(url)
+  }, [file])
+
+  if (isAudio) {
+    return (
+      <audio
+        ref={(element) => {
+          mediaRef.current = element
+        }}
+        controls
+        aria-label="Voice note"
+      />
+    )
+  }
+
+  return (
+    <img
+      ref={(element) => {
+        mediaRef.current = element
+      }}
+      alt={file.name}
+    />
+  )
+}
+
+export default function ManualReport({
+  onBack,
+  onReportSent,
+  spot,
+}: ManualReportProps) {
   const [projects, setProjects] = useState<Project[] | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
   const [projectId, setProjectId] = useState('')
-  const [location, setLocation] = useState('')
+  const [location, setLocation] = useState(spot?.label ?? '')
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [recording, setRecording] = useState<Blob | null>(null)
-  const [step, setStep] = useState<Step>('project')
-  const [reviewSource, setReviewSource] = useState<ReviewSource>('details')
+  const [photos, setPhotos] = useState<Photo[]>([])
+  const [step, setStep] = useState<Step>(spot ? 'method' : 'project')
+  const [photoError, setPhotoError] = useState('')
+  const [sendError, setSendError] = useState('')
+  const [isSending, setIsSending] = useState(false)
+  const [hasSavedReport, setHasSavedReport] = useState(false)
+
+  const photoDialog = useRef<HTMLDialogElement>(null)
+  const cameraInput = useRef<HTMLInputElement>(null)
+  const galleryInput = useRef<HTMLInputElement>(null)
+  const nextPhotoId = useRef(0)
+  const sending = useRef(false)
+  const submission = useRef<Submission | null>(null)
 
   useEffect(() => {
+    // A QR spot already says which project it is.
+    if (spot) return
+
     let ignore = false
 
     getProjects()
@@ -45,56 +134,190 @@ export default function ManualReport({ onBack }: ManualReportProps) {
     return () => {
       ignore = true
     }
-  }, [])
+  }, [spot])
 
-  const selectedProject = projects?.find(
-    (project) => String(project.id) === projectId,
-  )
+  const selectedProject =
+    spot?.project ?? projects?.find((project) => String(project.id) === projectId)
   const trimmedLocation = location.trim()
   const trimmedTitle = title.trim()
   const trimmedDescription = description.trim()
   const reportContext = [selectedProject?.name, trimmedLocation]
     .filter(Boolean)
     .join(' · ')
-  const canReviewVoice = Boolean(trimmedTitle && recording)
-  const canReviewDetails = Boolean(trimmedTitle && trimmedDescription)
-
-  const titleField = (
-    <div className="login-field">
-      <label htmlFor="report-title">Title</label>
-      <input
-        id="report-title"
-        type="text"
-        value={title}
-        onChange={(event) => setTitle(event.target.value)}
-        maxLength={200}
-        placeholder="e.g. Missing safety sign"
-        required
-      />
-    </div>
-  )
+  const hasContent = Boolean(trimmedDescription || recording || photos.length)
+  const audioType = recording?.type.split(';')[0].trim().toLowerCase() ?? ''
+  const audioExtension = audioExtensions[audioType]
+  const audioError = recording
+    ? recording.size === 0
+      ? 'The voice note is empty. Please record it again.'
+      : recording.size > maxFileSize
+        ? 'The voice note is over 10 MB. Please record a shorter one.'
+        : !audioExtension
+          ? 'This audio format is unsupported. Try another browser.'
+          : ''
+    : ''
+  const canReview = Boolean(selectedProject && trimmedTitle && hasContent && !audioError)
+  const reviewHint =
+    audioError ||
+    (!trimmedTitle && !hasContent
+      ? 'Add a title and at least one description, voice note, or photo.'
+      : !trimmedTitle
+        ? 'Add a title to continue.'
+        : 'Add a description, voice note, or photo to continue.')
 
   function goBack() {
+    if (sending.current || (step === 'review' && submission.current)) return
+
     switch (step) {
       case 'project':
+      case 'sent':
         onBack()
         break
       case 'method':
-        setStep('project')
+        if (spot) onBack()
+        else setStep('project')
         break
       case 'details':
-      case 'voice':
         setStep('method')
         break
       case 'review':
-        setStep(reviewSource)
+        setStep('details')
         break
     }
   }
 
-  function openReview(source: ReviewSource) {
-    setReviewSource(source)
-    setStep('review')
+  function addPhotos(input: HTMLInputElement) {
+    const files = Array.from(input.files ?? [])
+    input.value = ''
+
+    if (files.length === 0) return
+
+    const availableSlots = maxPhotos - photos.length
+    const validFiles = files.filter(
+      (file) =>
+        photoTypes.includes(file.type.toLowerCase()) &&
+        file.size > 0 &&
+        file.size <= maxFileSize,
+    )
+    const accepted = validFiles.slice(0, availableSlots)
+
+    const messages: string[] = []
+    if (validFiles.length !== files.length) {
+      messages.push('Choose JPEG, PNG, WebP or HEIC photos up to 10 MB each.')
+    }
+    if (validFiles.length > availableSlots) {
+      messages.push('You can add up to 5 photos.')
+    }
+    setPhotoError(messages.join(' '))
+
+    const attachments = accepted.map((file) => ({
+      id: nextPhotoId.current++,
+      file,
+    }))
+    setPhotos((current) => [...current, ...attachments])
+  }
+
+  async function sendReport() {
+    if (sending.current || !canReview || !selectedProject) return
+
+    sending.current = true
+    setIsSending(true)
+    setSendError('')
+
+    let completedReport: Deviation | undefined
+
+    try {
+      if (!submission.current) {
+        const remainingUploads: PendingUpload[] = photos.map(({ file }) => ({
+          file,
+          filename: file.name,
+        }))
+
+        if (recording && audioExtension) {
+          remainingUploads.push({
+            file: new Blob([recording], { type: audioType }),
+            filename: `voice-note.${audioExtension}`,
+          })
+        }
+
+        const report = await createDeviation({
+          project_id: selectedProject.id,
+          title: trimmedTitle,
+          description: trimmedDescription || undefined,
+          location: trimmedLocation || undefined,
+          // The spot's GPS point, when the QR spot has one.
+          latitude: spot?.latitude ?? undefined,
+          longitude: spot?.longitude ?? undefined,
+        })
+
+        submission.current = { report, remainingUploads }
+        setHasSavedReport(true)
+      }
+
+      const current = submission.current
+
+      while (current.remainingUploads.length > 0) {
+        const { file, filename } = current.remainingUploads[0]
+        const attachment = await uploadDeviationAttachment(
+          current.report.id,
+          file,
+          filename,
+        )
+
+        current.report = {
+          ...current.report,
+          attachments: [...current.report.attachments, attachment],
+        }
+        current.remainingUploads.shift()
+      }
+
+      completedReport = current.report
+    } catch (error) {
+      const detail = error instanceof Error && error.message
+        ? ` ${error.message}`
+        : ''
+
+      setSendError(
+        submission.current
+          ? `The report was saved, but an attachment could not be uploaded.${detail} Try again to finish the remaining uploads.`
+          : `The report could not be saved.${detail}`,
+      )
+    } finally {
+      sending.current = false
+      setIsSending(false)
+    }
+
+    if (completedReport) {
+      setStep('sent')
+      onReportSent?.(completedReport)
+    }
+  }
+
+  function renderPhotos(editable: boolean) {
+    if (photos.length === 0) return null
+
+    return (
+      <ul className="manual-photo-grid" aria-label="Report photos">
+        {photos.map(({ id, file }, index) => (
+          <li key={id}>
+            <MediaPreview file={file} />
+            {editable && (
+              <button
+                className="text-button"
+                type="button"
+                aria-label={`Remove photo ${index + 1}`}
+                onClick={() => {
+                  setPhotos((current) => current.filter((photo) => photo.id !== id))
+                  setPhotoError('')
+                }}
+              >
+                Remove
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+    )
   }
 
   return (
@@ -102,16 +325,79 @@ export default function ManualReport({ onBack }: ManualReportProps) {
       className="workspace-main manual-report"
       aria-labelledby="manual-report-title"
     >
-      <button className="text-button login-back" type="button" onClick={goBack}>
-        <span aria-hidden="true">←</span> Back
-      </button>
+      {step !== 'sent' && (
+        <button
+          className="text-button login-back"
+          type="button"
+          onClick={goBack}
+          disabled={isSending || (step === 'review' && hasSavedReport)}
+        >
+          <span aria-hidden="true">←</span> Back
+        </button>
+      )}
 
-      <h1 id="manual-report-title">New report</h1>
+      <h1 id="manual-report-title">
+        {step === 'sent' ? 'Report sent' : 'New report'}
+      </h1>
+
+      <input
+        ref={cameraInput}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/heic,.heic"
+        capture="environment"
+        hidden
+        onChange={(event) => addPhotos(event.currentTarget)}
+      />
+
+      <input
+        ref={galleryInput}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/heic,.heic"
+        multiple
+        hidden
+        onChange={(event) => addPhotos(event.currentTarget)}
+      />
+
+      <dialog
+        ref={photoDialog}
+        className="profile-dialog"
+        aria-labelledby="photo-picker-title"
+      >
+        <h2 id="photo-picker-title">Add photos</h2>
+
+        <div className="manual-photo-options">
+          <button
+            className="primary-button"
+            type="button"
+            onClick={() => {
+              photoDialog.current?.close()
+              cameraInput.current?.click()
+            }}
+          >
+            Take a photo
+          </button>
+
+          <button
+            className="primary-button"
+            type="button"
+            onClick={() => {
+              photoDialog.current?.close()
+              galleryInput.current?.click()
+            }}
+          >
+            Choose from gallery
+          </button>
+
+          <form method="dialog">
+            <button className="text-button" type="submit">Cancel</button>
+          </form>
+        </div>
+      </dialog>
 
       {step === 'project' && (
         <>
           <p className="workspace-intro">
-            Choose a project and add a location if you know it.
+            Select a project and add an optional location.
           </p>
 
           {loadFailed ? (
@@ -152,6 +438,7 @@ export default function ManualReport({ onBack }: ManualReportProps) {
                   type="text"
                   value={location}
                   onChange={(event) => setLocation(event.target.value)}
+                  maxLength={200}
                   placeholder="e.g. Building A, 3rd floor"
                 />
               </div>
@@ -169,9 +456,7 @@ export default function ManualReport({ onBack }: ManualReportProps) {
                 ))}
               </fieldset>
 
-              <button className="primary-button" type="submit">
-                Continue
-              </button>
+              <button className="primary-button" type="submit">Continue</button>
             </form>
           )}
         </>
@@ -179,9 +464,16 @@ export default function ManualReport({ onBack }: ManualReportProps) {
 
       {step === 'method' && (
         <>
+          {spot && (
+            <p className="manual-report-spot" role="status">
+              <span>From QR code</span>
+              <strong>{reportContext}</strong>
+            </p>
+          )}
+
           <h2>Describe the deviation</h2>
           <p className="workspace-intro">
-            Choose how you’d like to describe what happened.
+            Add a description, a voice note, photos, or a combination.
           </p>
 
           <div className="workspace-actions">
@@ -201,7 +493,12 @@ export default function ManualReport({ onBack }: ManualReportProps) {
             <button
               className="workspace-card"
               type="button"
-              onClick={() => setStep('voice')}
+              onClick={() => {
+                setStep('details')
+                requestAnimationFrame(() => {
+                  document.getElementById('report-voice-heading')?.focus()
+                })
+              }}
             >
               <span className="workspace-document" aria-hidden="true">◉</span>
               <span className="workspace-card-copy">
@@ -210,45 +507,26 @@ export default function ManualReport({ onBack }: ManualReportProps) {
               </span>
               <span aria-hidden="true">→</span>
             </button>
-          </div>
-        </>
-      )}
-
-      {step === 'voice' && (
-        <>
-          <h2>Record a voice note</h2>
-          <p className="workspace-intro">{reportContext}</p>
-
-          <form
-            className="login-form"
-            onSubmit={(event) => {
-              event.preventDefault()
-              if (canReviewVoice) openReview('voice')
-            }}
-          >
-            {titleField}
-
-            <VoiceRecorder
-              recording={recording}
-              onRecordingChange={setRecording}
-            />
 
             <button
-              className="primary-button"
-              type="submit"
-              disabled={!canReviewVoice}
-            >
-              Review report
-            </button>
-
-            <button
-              className="text-button"
+              className="workspace-card"
               type="button"
-              onClick={() => setStep('details')}
+              onClick={() => {
+                setStep('details')
+                requestAnimationFrame(() => {
+                  document.getElementById('report-add-photos')?.focus()
+                  if (photos.length < maxPhotos) photoDialog.current?.showModal()
+                })
+              }}
             >
-              Write a description instead
+              <span className="workspace-document" aria-hidden="true">＋</span>
+              <span className="workspace-card-copy">
+                <strong>Add photos</strong>
+                <span>Take a photo or choose from your gallery.</span>
+              </span>
+              <span aria-hidden="true">→</span>
             </button>
-          </form>
+          </div>
         </>
       )}
 
@@ -261,10 +539,21 @@ export default function ManualReport({ onBack }: ManualReportProps) {
             className="login-form"
             onSubmit={(event) => {
               event.preventDefault()
-              if (canReviewDetails) openReview('details')
+              if (canReview) setStep('review')
             }}
           >
-            {titleField}
+            <div className="login-field">
+              <label htmlFor="report-title">Title</label>
+              <input
+                id="report-title"
+                type="text"
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                maxLength={200}
+                placeholder="e.g. Missing safety sign"
+                required
+              />
+            </div>
 
             <div className="login-field">
               <label htmlFor="report-description">Description</label>
@@ -272,19 +561,60 @@ export default function ManualReport({ onBack }: ManualReportProps) {
                 id="report-description"
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
-                placeholder="What happened? e.g. The safety sign at the entrance is missing."
+                maxLength={2000}
+                placeholder="What happened?"
                 rows={4}
-                required
               />
             </div>
+
+            <section aria-labelledby="report-voice-heading">
+              <h3 id="report-voice-heading" tabIndex={-1}>Voice note</h3>
+              <VoiceRecorder
+                recording={recording}
+                onRecordingChange={setRecording}
+              />
+              {recording && (
+                <button
+                  className="text-button"
+                  type="button"
+                  onClick={() => setRecording(null)}
+                >
+                  Remove voice note
+                </button>
+              )}
+            </section>
+
+            <section aria-label="Photos">
+              <button
+                id="report-add-photos"
+                className="manual-add-photos"
+                type="button"
+                aria-haspopup="dialog"
+                onClick={() => photoDialog.current?.showModal()}
+                disabled={photos.length >= maxPhotos}
+              >
+                <span aria-hidden="true">＋</span>
+                Add photos ({photos.length}/{maxPhotos})
+              </button>
+
+              {photoError && <p role="alert">{photoError}</p>}
+              {renderPhotos(true)}
+            </section>
 
             <button
               className="primary-button"
               type="submit"
-              disabled={!canReviewDetails}
+              disabled={!canReview}
+              aria-describedby={!canReview ? 'report-review-hint' : undefined}
             >
               Review report
             </button>
+
+            {!canReview && (
+              <p id="report-review-hint" className="manual-review-hint">
+                {reviewHint}
+              </p>
+            )}
           </form>
         </>
       )}
@@ -301,18 +631,53 @@ export default function ManualReport({ onBack }: ManualReportProps) {
             <dt>Title</dt>
             <dd>{trimmedTitle}</dd>
 
-            {reviewSource === 'voice' ? (
-              <>
-                <dt>Voice note</dt>
-                <dd>Recorded. Go back to listen or record again.</dd>
-              </>
-            ) : (
+            {trimmedDescription && (
               <>
                 <dt>Description</dt>
                 <dd>{trimmedDescription}</dd>
               </>
             )}
+
+            {recording && (
+              <>
+                <dt>Voice note</dt>
+                <dd><MediaPreview file={recording} /></dd>
+              </>
+            )}
+
+            {photos.length > 0 && (
+              <>
+                <dt>Photos</dt>
+                <dd>{renderPhotos(false)}</dd>
+              </>
+            )}
           </dl>
+
+          {sendError && <p role="alert">{sendError}</p>}
+
+          <button
+            className="primary-button"
+            type="button"
+            disabled={isSending || !canReview}
+            onClick={sendReport}
+          >
+            {isSending
+              ? 'Sending…'
+              : hasSavedReport
+                ? 'Retry uploads'
+                : 'Send report'}
+          </button>
+        </>
+      )}
+
+      {step === 'sent' && (
+        <>
+          <p className="workspace-intro" role="status">
+            Your report is now available in My reports.
+          </p>
+          <button className="primary-button" type="button" onClick={onBack}>
+            Back to workspace
+          </button>
         </>
       )}
     </main>

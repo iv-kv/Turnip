@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError, getMe, login, logout, setUnauthorizedHandler, type User } from './api'
 import { useToast } from './toast/toastContext'
+import { spotCodeFromPath } from './scanLink'
 import Workspace from './Workspace'
 import './App.css'
 
@@ -13,12 +14,23 @@ const headings = {
 }
 
 type View = keyof typeof headings
-type AboutReturnView = 'signin' | 'account'
+type AboutReturnView = 'welcome' | 'signin' | 'account'
+
+const aboutBackLabels: Record<AboutReturnView, string> = {
+  welcome: 'Back to welcome',
+  signin: 'Back to sign in',
+  account: 'Back to sign up',
+}
 
 function App() {
-  const [view, setView] = useState<View>('welcome')
+  // Opened from a QR code with the phone's camera app: /scan/<code>.
+  // Kept until Workspace has looked it up, also across signing in.
+  const [scanCode, setScanCode] = useState(() => spotCodeFromPath(window.location.pathname))
+  const [view, setView] = useState<View>(() => (scanCode ? 'signin' : 'welcome'))
   const [aboutReturnView, setAboutReturnView] = useState<AboutReturnView>('signin')
-  const [status, setStatus] = useState('')
+  const [status, setStatus] = useState(() =>
+    scanCode ? 'Sign in to report a deviation from this QR code.' : '',
+  )
   const [user, setUser] = useState<User | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isRestoring, setIsRestoring] = useState(true)
@@ -123,6 +135,12 @@ function App() {
     return (
       <Workspace
         user={user}
+        scanCode={scanCode}
+        onScanCodeUsed={() => {
+          setScanCode(null)
+          // Back to "/", so a reload doesn't open the same QR code again.
+          window.history.replaceState(null, '', '/')
+        }}
         onSignOut={() => {
           logout().catch(() => { }) // cookie expires on its own if this fails
           setUser(null)
@@ -165,7 +183,7 @@ function App() {
             onClick={() => openView(aboutReturnView)}
           >
             <span aria-hidden="true">←</span>{' '}
-            {aboutReturnView === 'account' ? 'Back to sign up' : 'Back to sign in'}
+            {aboutBackLabels[aboutReturnView]}
           </button>
         )}
 
@@ -176,13 +194,21 @@ function App() {
         {view === 'welcome' && (
           <>
             <p className="login-intro">Sign in to get started.</p>
+
             <button
               className="primary-button welcome-enter"
               type="button"
               onClick={() => openView('signin')}
             >
-              Sign in <span aria-hidden="true">→</span>
+              Sign in
             </button>
+
+            <div className="welcome-read-more">
+              <p className="welcome-mantra">
+                Learn from the past. Build for the future.
+              </p>
+              {readMoreLink('welcome')}
+            </div>
           </>
         )}
 
