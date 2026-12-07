@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError, getMe, login, logout, setUnauthorizedHandler, type User } from './api'
+import { useToast } from './toast/toastContext'
 import Workspace from './Workspace'
 import './App.css'
 
@@ -23,6 +24,7 @@ function App() {
   const [isRestoring, setIsRestoring] = useState(true)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const shouldMoveFocus = useRef(false)
+  const toast = useToast()
 
   // Restore an existing session using the backend cookie.
   useEffect(() => {
@@ -38,8 +40,9 @@ function App() {
       shouldMoveFocus.current = true
       setView('signin')
       setStatus('Your session has expired. Please sign in again.')
+      toast.show('Your session expired. Please sign in again.', 'info')
     })
-  }, [])
+  }, [toast])
 
   useEffect(() => {
     if (shouldMoveFocus.current) {
@@ -78,7 +81,9 @@ function App() {
     setIsSubmitting(true)
     setStatus('')
     try {
-      setUser(await login(String(fields.get('email')), String(fields.get('password'))))
+      const signedIn = await login(String(fields.get('email')), String(fields.get('password')))
+      setUser(signedIn)
+      toast.show(`Welcome back, ${signedIn.name}!`)
     } catch (error) {
       setStatus(
         error instanceof ApiError && error.status === 401
@@ -121,6 +126,7 @@ function App() {
         onSignOut={() => {
           logout().catch(() => { }) // cookie expires on its own if this fails
           setUser(null)
+          toast.show("You're logged out", 'info')
           openView('welcome')
         }}
       />
