@@ -1,0 +1,82 @@
+/* Desktop first: wider than the phone-sized legacy workspace. */
+.home-main {
+  max-width: 1200px;
+}
+
+.home-main h1:focus {
+  outline: none;
+}
+
+.home-user {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* New deviation on the left, my reports on the right on wide screens. */
+.home-grid {
+  display: grid;
+  gap: 20px;
+  align-items: start;
+}
+
+@media (min-width: 960px) {
+  .home-grid {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+}
+
+.home-new {
+  min-height: 160px;
+}
+
+.home-reports {
+  margin-top: 0;
+}
+
+.home-reports h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.home-report-list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-report {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid #e1e6dd;
+}
+
+.home-report:first-child {
+  border-top: 0;
+}
+
+.home-report-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.home-report-copy strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-report-copy span {
+  color: #4e5b53;
+  font-size: .875rem;
+}
+
+.home-legacy {
+  margin: 40px 0 0;
+  color: #4e5b53;
+  font-size: .875rem;
+}

@@ -1,0 +1,180 @@
+import { useEffect, useRef, useState } from 'react'
+import { getDeviations, getProjects, type Deviation, type Project, type User } from './api'
+import './Workspace.css'
+import './Home.css'
+
+type HomeProps = {
+  user: User
+  onSignOut: () => void
+  /** Opens the first version of Turnip (phone reports on site). */
+  onOpenLegacy: () => void
+}
+
+type ReportsState =
+  | { kind: 'loading' }
+  | { kind: 'error' }
+  | { kind: 'loaded'; deviations: Deviation[]; projects: Project[] }
+
+type View = 'home' | 'new'
+
+const recentLimit = 5
+
+/** Desktop start page for design engineers. */
+export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
+  const [view, setView] = useState<View>('home')
+  const [reports, setReports] = useState<ReportsState>({ kind: 'loading' })
+  const [showAll, setShowAll] = useState(false)
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const hasOpened = useRef(false)
+
+  useEffect(() => {
+    let ignore = false
+
+    Promise.all([getDeviations({ reporterId: user.id }), getProjects()])
+      .then(([deviations, projects]) => {
+        if (ignore) return
+        const newestFirst = [...deviations].sort((a, b) =>
+          b.created_at.localeCompare(a.created_at),
+        )
+        setReports({ kind: 'loaded', deviations: newestFirst, projects })
+      })
+      .catch(() => !ignore && setReports({ kind: 'error' }))
+
+    return () => {
+      ignore = true
+    }
+  }, [user.id])
+
+  // Move focus to the new heading when switching screens, not on first load.
+  useEffect(() => {
+    if (hasOpened.current) headingRef.current?.focus()
+    hasOpened.current = true
+  }, [view])
+
+  const firstName = user.name.trim().split(/\s+/)[0]
+  const initial = user.name.trim().charAt(0).toUpperCase()
+  const all = reports.kind === 'loaded' ? reports.deviations : []
+  const visible = showAll ? all : all.slice(0, recentLimit)
+
+  return (
+    <div className="workspace">
+      <header className="workspace-header">
+        <div className="workspace-header-inner">
+          <img className="workspace-logo" src="/turnip-logo.webp" alt="Turnip" />
+
+          <div className="workspace-account">
+            <span className="home-user">
+              <span className="profile-avatar" aria-hidden="true">{initial}</span>
+              <span>{user.name}</span>
+            </span>
+            <button type="button" onClick={onSignOut}>
+              Sign out
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {view === 'new' ? (
+        <main className="workspace-main home-main" aria-labelledby="new-title">
+          <button className="text-button login-back" type="button" onClick={() => setView('home')}>
+            <span aria-hidden="true">←</span> Back to home
+          </button>
+          <h1 id="new-title" ref={headingRef} tabIndex={-1}>
+            New deviation
+          </h1>
+          <p className="workspace-intro">The new reporting flow will be here soon.</p>
+        </main>
+      ) : (
+        <main className="workspace-main home-main" aria-labelledby="home-title">
+          <h1 id="home-title" ref={headingRef} tabIndex={-1}>
+            Hi, {firstName}
+          </h1>
+          <p className="workspace-intro">Report design deviations and follow them up.</p>
+
+          <div className="home-grid">
+            <button
+              className="workspace-card workspace-card-primary home-new"
+              type="button"
+              onClick={() => setView('new')}
+            >
+              <span className="workspace-document" aria-hidden="true">＋</span>
+              <span className="workspace-card-copy">
+                <strong>New deviation</strong>
+                <span>Add an image or a voice note, and Turnip fills in the details.</span>
+              </span>
+              <span aria-hidden="true">→</span>
+            </button>
+
+            <section className="workspace-reports home-reports" aria-labelledby="home-reports-title">
+              <div className="solutions-heading">
+                <h2 id="home-reports-title">My submitted reports</h2>
+                {all.length > recentLimit && (
+                  <button
+                    className="text-button"
+                    type="button"
+                    aria-expanded={showAll}
+                    aria-controls="home-reports-list"
+                    onClick={() => setShowAll((open) => !open)}
+                  >
+                    {showAll ? 'Show less' : `See all (${all.length})`}
+                  </button>
+                )}
+              </div>
+
+              {reports.kind === 'loading' && (
+                <p className="workspace-report-empty" role="status">
+                  Loading your reports…
+                </p>
+              )}
+              {reports.kind === 'error' && (
+                <p className="workspace-report-empty" role="alert">
+                  Could not load your reports.
+                </p>
+              )}
+              {reports.kind === 'loaded' && all.length === 0 && (
+                <p className="workspace-report-empty" role="status">
+                  No reports yet. Your first one starts with "New deviation".
+                </p>
+              )}
+
+              {visible.length > 0 && (
+                <ul id="home-reports-list" className="home-report-list">
+                  {visible.map((report) => {
+                    const project =
+                      reports.kind === 'loaded'
+                        ? reports.projects.find((item) => item.id === report.project_id)
+                        : undefined
+
+                    return (
+                      <li key={report.id} className="home-report">
+                        <span className="home-report-copy">
+                          <strong>{report.title}</strong>
+                          <span>
+                            {project && `${project.name} · `}
+                            <time dateTime={report.created_at}>
+                              {new Date(report.created_at).toLocaleDateString()}
+                            </time>
+                          </span>
+                        </span>
+                        <span className="solution-status" data-status="sent">
+                          Submitted
+                        </span>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </section>
+          </div>
+
+          <p className="home-legacy">
+            Looking for our first version?{' '}
+            <button className="text-button" type="button" onClick={onOpenLegacy}>
+              Open legacy flow
+            </button>
+          </p>
+        </main>
+      )}
+    </div>
+  )
+}
