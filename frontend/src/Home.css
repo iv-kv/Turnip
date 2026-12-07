@@ -7,12 +7,6 @@
   outline: none;
 }
 
-.home-user {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 /* New deviation on the left, my reports on the right on wide screens. */
 .home-grid {
   display: grid;
@@ -79,4 +73,97 @@
   margin: 40px 0 0;
   color: #4e5b53;
   font-size: .875rem;
+}
+
+/* Avatar + name in the header opens the profile. */
+.workspace-account .home-user {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px 0 4px;
+  color: #1e2822;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.workspace-account .home-user[aria-current='page'] {
+  background: #e0e8da;
+}
+
+/* Profile page */
+.home-profile-head {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 28px;
+}
+
+.home-profile-head .profile-avatar-large {
+  margin: 0;
+}
+
+.home-profile-sub {
+  margin: 6px 0 0;
+  color: #4e5b53;
+}
+
+.home-profile-grid {
+  display: grid;
+  gap: 20px;
+  align-items: start;
+}
+
+@media (min-width: 960px) {
+  .home-profile-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.home-profile-grid .workspace-reports {
+  margin-top: 0;
+}
+
+.home-profile-grid h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.home-profile-grid .profile-info {
+  margin-bottom: 0;
+}
+
+.home-profile-note {
+  margin: 0;
+  color: #4e5b53;
+  font-size: .8125rem;
+}
+
+.home-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0 0;
+}
+
+.home-stats div {
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: #eef2ea;
+}
+
+.home-stats dt {
+  color: #4e5b53;
+  font-size: .875rem;
+}
+
+.home-stats dd {
+  margin: 4px 0 0;
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+
+.home-profile-signout {
+  width: auto;
+  margin-top: 28px;
+  padding: 0 28px;
 }

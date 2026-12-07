@@ -15,9 +15,13 @@ type ReportsState =
   | { kind: 'error' }
   | { kind: 'loaded'; deviations: Deviation[]; projects: Project[] }
 
-type View = 'home' | 'new'
+type View = 'home' | 'new' | 'profile'
 
 const recentLimit = 5
+
+// Shown on the profile until users get real company and discipline fields.
+const exampleCompany = 'Turnip Demo AS'
+const exampleDiscipline = 'RIB · Structural engineering'
 
 /** Desktop start page for design engineers. */
 export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
@@ -63,10 +67,15 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
           <img className="workspace-logo" src="/turnip-logo.webp" alt="Turnip" />
 
           <div className="workspace-account">
-            <span className="home-user">
+            <button
+              className="home-user"
+              type="button"
+              aria-current={view === 'profile' ? 'page' : undefined}
+              onClick={() => setView('profile')}
+            >
               <span className="profile-avatar" aria-hidden="true">{initial}</span>
               <span>{user.name}</span>
-            </span>
+            </button>
             <button type="button" onClick={onSignOut}>
               Sign out
             </button>
@@ -74,7 +83,80 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
         </div>
       </header>
 
-      {view === 'new' ? (
+      {view === 'profile' ? (
+        <main className="workspace-main home-main" aria-labelledby="profile-title">
+          <button className="text-button login-back" type="button" onClick={() => setView('home')}>
+            <span aria-hidden="true">←</span> Back to home
+          </button>
+
+          <div className="home-profile-head">
+            <span className="profile-avatar profile-avatar-large" aria-hidden="true">
+              {initial}
+            </span>
+            <div>
+              <h1 id="profile-title" ref={headingRef} tabIndex={-1}>
+                {user.name}
+              </h1>
+              <p className="home-profile-sub">
+                {exampleDiscipline} · {exampleCompany}
+              </p>
+            </div>
+          </div>
+
+          <div className="home-profile-grid">
+            <section className="workspace-reports" aria-labelledby="profile-account-title">
+              <h2 id="profile-account-title">Account</h2>
+              <dl className="profile-info">
+                <dt>Work email</dt>
+                <dd>{user.email}</dd>
+                <dt>Role</dt>
+                <dd>{user.role === 'admin' ? 'Admin' : 'Engineer'}</dd>
+                <dt>Company</dt>
+                <dd>{exampleCompany}</dd>
+                <dt>Discipline</dt>
+                <dd>{exampleDiscipline}</dd>
+              </dl>
+              <p className="home-profile-note">
+                Company and discipline are example values for now.
+              </p>
+            </section>
+
+            <section className="workspace-reports" aria-labelledby="profile-activity-title">
+              <h2 id="profile-activity-title">Activity</h2>
+              {reports.kind === 'loading' && (
+                <p className="workspace-report-empty" role="status">
+                  Loading…
+                </p>
+              )}
+              {reports.kind === 'error' && (
+                <p className="workspace-report-empty" role="alert">
+                  Could not load your activity.
+                </p>
+              )}
+              {reports.kind === 'loaded' && (
+                <dl className="home-stats">
+                  <div>
+                    <dt>Submitted reports</dt>
+                    <dd>{all.length}</dd>
+                  </div>
+                  <div>
+                    <dt>Last report</dt>
+                    <dd>
+                      {all.length > 0
+                        ? new Date(all[0].created_at).toLocaleDateString()
+                        : '—'}
+                    </dd>
+                  </div>
+                </dl>
+              )}
+            </section>
+          </div>
+
+          <button className="profile-logout home-profile-signout" type="button" onClick={onSignOut}>
+            Sign out
+          </button>
+        </main>
+      ) : view === 'new' ? (
         <main className="workspace-main home-main" aria-labelledby="new-title">
           <button className="text-button login-back" type="button" onClick={() => setView('home')}>
             <span aria-hidden="true">←</span> Back to home
