@@ -51,7 +51,7 @@ function App() {
       setUser(null)
       shouldMoveFocus.current = true
       setView('signin')
-      setStatus('Your session has expired. Please sign in again.')
+      setStatus('')
       toast.show('Your session expired. Please sign in again.', 'info')
     })
   }, [toast])
@@ -95,7 +95,7 @@ function App() {
     try {
       const signedIn = await login(String(fields.get('email')), String(fields.get('password')))
       setUser(signedIn)
-      toast.show(`Welcome back, ${signedIn.name}!`)
+      toast.show(`Welcome, ${signedIn.name}!`)
     } catch (error) {
       setStatus(
         error instanceof ApiError && error.status === 401
