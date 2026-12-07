@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError, getMe, login, logout, setUnauthorizedHandler, type User } from './api'
 import { useToast } from './toast/toastContext'
 import { spotCodeFromPath } from './scanLink'
+import Home from './Home'
 import Workspace from './Workspace'
 import './App.css'
 
@@ -34,6 +35,7 @@ function App() {
   const [user, setUser] = useState<User | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isRestoring, setIsRestoring] = useState(true)
+  const [showLegacy, setShowLegacy] = useState(false)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const shouldMoveFocus = useRef(false)
   const toast = useToast()
@@ -132,23 +134,34 @@ function App() {
   }
 
   if (user) {
-    return (
-      <Workspace
-        user={user}
-        scanCode={scanCode}
-        onScanCodeUsed={() => {
-          setScanCode(null)
-          // Back to "/", so a reload doesn't open the same QR code again.
-          window.history.replaceState(null, '', '/')
-        }}
-        onSignOut={() => {
-          logout().catch(() => { }) // cookie expires on its own if this fails
-          setUser(null)
-          toast.show("You're logged out", 'info')
-          openView('welcome')
-        }}
-      />
-    )
+    const signOut = () => {
+      logout().catch(() => { }) // cookie expires on its own if this fails
+      setUser(null)
+      setShowLegacy(false)
+      toast.show("You're logged out", 'info')
+      openView('welcome')
+    }
+
+    // The first version (phone reports on site) is kept behind "Legacy flow".
+    // QR links (/scan/<code>) belong to it, so they open it directly.
+    if (showLegacy || scanCode) {
+      return (
+        <Workspace
+          user={user}
+          scanCode={scanCode}
+          onScanCodeUsed={() => {
+            setScanCode(null)
+            setShowLegacy(true)
+            // Back to "/", so a reload doesn't open the same QR code again.
+            window.history.replaceState(null, '', '/')
+          }}
+          onExitLegacy={() => setShowLegacy(false)}
+          onSignOut={signOut}
+        />
+      )
+    }
+
+    return <Home user={user} onSignOut={signOut} onOpenLegacy={() => setShowLegacy(true)} />
   }
 
   return (

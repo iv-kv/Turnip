@@ -20,6 +20,8 @@ type WorkspaceProps = {
   scanCode?: string | null
   /** Called once scanCode has been looked up, whether it was found or not. */
   onScanCodeUsed?: () => void
+  /** Leaves this legacy flow for the new desktop home. */
+  onExitLegacy?: () => void
 }
 
 type ReportsState =
@@ -77,6 +79,7 @@ export default function Workspace({
   onSignOut,
   scanCode,
   onScanCodeUsed,
+  onExitLegacy,
 }: WorkspaceProps) {
   const [reports, setReports] = useState<ReportsState>({ kind: 'loading' })
   const [projects, setProjects] = useState<Project[]>([])
@@ -191,6 +194,12 @@ export default function Workspace({
           <img className="workspace-logo" src="/turnip-logo.webp" alt="Turnip" />
 
           <div className="workspace-account">
+            {onExitLegacy && (
+              <button type="button" onClick={onExitLegacy}>
+                <span aria-hidden="true">←</span> Leave legacy flow
+              </button>
+            )}
+
             <button
               className="workspace-profile-trigger"
               type="button"
