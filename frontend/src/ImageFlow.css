@@ -1,0 +1,238 @@
+/* Image flow: logging a case from a photo, screenshot or drawing.
+   Builds on the workspace, login-field and button styles. The green theme
+   variables only exist on the login screen, so the colours are set here
+   (same values, like ManualReport.css does). */
+
+.image-flow h1:focus {
+  outline: none;
+}
+
+.image-flow .primary-button {
+  min-height: 54px;
+  background: #365747;
+  color: #fff;
+}
+
+.image-flow .primary-button:enabled:hover {
+  background: #244235;
+}
+
+/* Inputs: darker border on hover; pointer on the date picker's calendar icon. */
+.image-flow .login-field input:enabled:hover {
+  border-color: #365747;
+}
+
+.image-flow input::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+}
+
+.image-flow .login-field input:disabled {
+  background: #f3f0eb;
+  cursor: progress;
+}
+
+.image-flow .text-button {
+  color: #365747;
+}
+
+.image-flow :is(input, button):focus-visible {
+  outline: 2px solid #365747;
+  outline-offset: 3px;
+}
+
+/* Back on the left; case number and progress ring on the right. */
+.image-flow-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.image-flow-top .login-back {
+  margin-bottom: 0;
+}
+
+.image-flow-status {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.image-flow-case {
+  display: grid;
+  gap: 2px;
+  text-align: right;
+}
+
+.image-flow-case-label {
+  color: #4e5b53;
+  font-size: .75rem;
+}
+
+.image-flow-case-number {
+  font-family: ui-monospace, Consolas, monospace;
+  font-weight: 600;
+}
+
+.image-flow-ring {
+  position: relative;
+  display: grid;
+  width: 56px;
+  height: 56px;
+  place-items: center;
+}
+
+.image-flow-ring svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg); /* start filling from the top */
+}
+
+.image-flow-ring circle {
+  fill: none;
+  stroke-width: 5;
+}
+
+.image-flow-ring-track {
+  stroke: #e0e8da;
+}
+
+.image-flow-ring-fill {
+  stroke: #365747;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 300ms ease;
+}
+
+.image-flow-ring span {
+  font-size: .75rem;
+  font-weight: 600;
+}
+
+/* Form */
+.image-flow-form {
+  display: grid;
+  gap: 20px;
+}
+
+.image-flow .login-field input {
+  color: #1e2822;
+}
+
+.image-flow-image {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.image-flow-image legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-weight: 600;
+}
+
+/* Workspace cards without the icon column. Also used for the Image card on Home.
+   Two classes, so this wins over .workspace-card whichever CSS file loads last. */
+.workspace-card.image-card {
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: 88px;
+  cursor: pointer;
+}
+
+/* Only the card on Home is narrower; in the form it is as wide as the fields. */
+.image-card-start {
+  max-width: 560px;
+}
+
+/* Hover: show the cards are clickable. The arrow nudges right, like the
+   "Sign in" button on the welcome screen. */
+.workspace-card.image-card {
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.workspace-card.image-card:hover {
+  border-color: #365747;
+  background: #eef3ea;
+}
+
+.workspace-card.workspace-card-primary.image-card:hover {
+  border-color: #365747;
+  background: #365747;
+}
+
+.image-card > span:last-child {
+  transition: transform 250ms ease;
+}
+
+.image-card:is(:hover, :focus-visible) > span:last-child {
+  transform: translateX(5px);
+}
+
+.image-flow-preview {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+
+.image-flow-preview img {
+  max-width: 100%;
+  max-height: 420px;
+  border: 1px solid #cbd6c9;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.image-flow-error {
+  margin: 0;
+  color: #a1261b;
+}
+
+.image-flow-next {
+  justify-self: start;
+  min-width: 160px;
+}
+
+/* Shown while the image is being analysed (mocked for now). */
+.image-flow-processing {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: #4e5b53;
+}
+
+.image-flow-spinner {
+  width: 18px;
+  height: 18px;
+  border: 3px solid #e0e8da;
+  border-top-color: #365747;
+  border-radius: 50%;
+  animation: image-flow-spin 800ms linear infinite;
+}
+
+@keyframes image-flow-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .image-flow-spinner {
+    animation-duration: 2400ms;
+  }
+}
+
+/* "Suggested" label next to a field the system filled in. */
+.image-flow-suggested {
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e0e8da;
+  color: #244235;
+  font-size: .75rem;
+  font-weight: 600;
+  vertical-align: middle;
+}

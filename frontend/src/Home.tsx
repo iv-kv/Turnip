@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { getDeviations, getProjects, type Deviation, type Project, type User } from './api'
+import ImageFlow from './ImageFlow'
 import './Workspace.css'
 import './Home.css'
 
@@ -15,7 +16,7 @@ type ReportsState =
   | { kind: 'error' }
   | { kind: 'loaded'; deviations: Deviation[]; projects: Project[] }
 
-type View = 'home' | 'location' | 'new' | 'profile'
+type View = 'home' | 'location' | 'new' | 'image' | 'profile'
 
 const recentLimit = 5
 
@@ -179,7 +180,20 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
             New deviation
           </h1>
           <p className="workspace-intro">The new reporting flow will be here soon.</p>
+          <button
+            className="workspace-card workspace-card-primary image-card image-card-start"
+            type="button"
+            onClick={() => setView('image')}
+          >
+            <span className="workspace-card-copy">
+              <strong>Image</strong>
+              <span>Start from a photo, screenshot or marked-up drawing.</span>
+            </span>
+            <span aria-hidden="true">→</span>
+          </button>
         </main>
+      ) : view === 'image' ? (
+        <ImageFlow onExit={() => setView('new')} />
       ) : (
         <main className="workspace-main home-main" aria-labelledby="home-title">
           <h1 id="home-title" ref={headingRef} tabIndex={-1}>
