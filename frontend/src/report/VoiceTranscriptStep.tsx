@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { transcribeVoiceNote } from '../api'
 import VoiceNoteTranscript from '../VoiceNoteTranscript'
+import CaseHeader from './CaseHeader'
+import { voiceProgress } from './progress'
 import { sourceOptions } from './sources'
 import type { VoiceNoteDraft } from './VoiceNoteStep'
 import '../ManualReport.css'
+import './VoiceReport.css'
 
 /** What "Voice note 2" hands over to the next step of the voice report flow. */
 export type VoiceTranscriptResult = {
@@ -104,16 +107,14 @@ export default function VoiceTranscriptStep({
 
   return (
     <main
-      className="workspace-main home-main manual-report"
+      className="workspace-main home-main manual-report voice-report"
       aria-labelledby="voice-transcript-title"
     >
-      <button
-        className="text-button login-back"
-        type="button"
-        onClick={() => onBack({ transcript, additionalNote })}
-      >
-        <span aria-hidden="true">←</span> Back
-      </button>
+      {/* Voice note 1 is complete here (4 fields and 1 step); the transcript is the 5th field. */}
+      <CaseHeader
+        onBack={() => onBack({ transcript, additionalNote })}
+        percent={voiceProgress(trimmedTranscript ? 5 : 4, 1)}
+      />
 
       <h1 id="voice-transcript-title" ref={headingRef} tabIndex={-1}>
         Review transcript
@@ -128,7 +129,10 @@ export default function VoiceTranscriptStep({
         <dt>Date and time</dt>
         <dd>
           <time dateTime={draft.occurredAt}>
-            {new Date(draft.occurredAt).toLocaleString()}
+            {new Date(draft.occurredAt).toLocaleString('nb-NO', {
+              dateStyle: 'short',
+              timeStyle: 'short',
+            })}
           </time>
         </dd>
       </dl>
@@ -140,29 +144,31 @@ export default function VoiceTranscriptStep({
           if (canContinue) onNext(current())
         }}
       >
-        <VoiceNoteTranscript value={transcript} onChange={updateTranscript} />
+        <div className="voice-transcript-field">
+          <VoiceNoteTranscript value={transcript} onChange={updateTranscript} />
 
-        <p role="status" aria-live="polite">
-          {isTranscribing && 'Transcribing…'}
-          {status === 'kept-own-text' &&
-            'Transcription finished, but your own text was kept.'}
-        </p>
+          <p role="status" aria-live="polite">
+            {isTranscribing && 'Transcribing…'}
+            {status === 'kept-own-text' &&
+              'Transcription finished, but your own text was kept.'}
+          </p>
 
-        <div role="alert" aria-live="assertive">
-          {status === 'error' && (
-            <>
-              <p>
-                Could not transcribe the recording. Try again or type the text yourself.
-              </p>
-              <button
-                className="text-button"
-                type="button"
-                onClick={() => setStatus('transcribing')}
-              >
-                Try again
-              </button>
-            </>
-          )}
+          <div role="alert" aria-live="assertive">
+            {status === 'error' && (
+              <>
+                <p>
+                  Could not transcribe the recording. Try again or type the text yourself.
+                </p>
+                <button
+                  className="text-button"
+                  type="button"
+                  onClick={() => setStatus('transcribing')}
+                >
+                  Try again
+                </button>
+              </>
+            )}
+          </div>
         </div>
 
         <div className="login-field">

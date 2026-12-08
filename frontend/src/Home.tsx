@@ -202,28 +202,30 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
             New deviation
           </h1>
           <p className="workspace-intro">How do you want to report?</p>
-          <button
-            className="workspace-card workspace-card-primary image-card image-card-start"
-            type="button"
-            onClick={startVoiceReport}
-          >
-            <span className="workspace-card-copy">
-              <strong>Voice note</strong>
-              <span>Record what happened, and Turnip writes it down for you.</span>
-            </span>
-            <span aria-hidden="true">→</span>
-          </button>
-          <button
-            className="workspace-card workspace-card-primary image-card image-card-start"
-            type="button"
-            onClick={() => setView('image')}
-          >
-            <span className="workspace-card-copy">
-              <strong>Image</strong>
-              <span>Start from a photo, screenshot or marked-up drawing.</span>
-            </span>
-            <span aria-hidden="true">→</span>
-          </button>
+          <div className="workspace-actions">
+            <button
+              className="workspace-card workspace-card-primary image-card image-card-start"
+              type="button"
+              onClick={startVoiceReport}
+            >
+              <span className="workspace-card-copy">
+                <strong>Voice note</strong>
+                <span>Record what happened, and Turnip writes it down for you.</span>
+              </span>
+              <span aria-hidden="true">→</span>
+            </button>
+            <button
+              className="workspace-card workspace-card-primary image-card image-card-start"
+              type="button"
+              onClick={() => setView('image')}
+            >
+              <span className="workspace-card-copy">
+                <strong>Image</strong>
+                <span>Start from a photo, screenshot or marked-up drawing.</span>
+              </span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
         </main>
       ) : view === 'voice' ? (
         <VoiceNoteStep

@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import VoiceRecorder from '../VoiceRecorder'
+import CaseHeader from './CaseHeader'
+import { voiceProgress } from './progress'
 import { sourceOptions, type ReportSource } from './sources'
 import '../ManualReport.css'
+import './VoiceReport.css'
 
 export type { ReportSource }
 
@@ -56,12 +59,14 @@ export default function VoiceNoteStep({ initialDraft, onBack, onNext }: VoiceNot
     !recording && 'a voice recording',
   ].filter(Boolean)
   const canContinue = missing.length === 0
+  const filledFields = [source, trimmedTitle, hasValidDate, recording].filter(Boolean).length
 
   return (
-    <main className="workspace-main home-main manual-report" aria-labelledby="voice-note-title">
-      <button className="text-button login-back" type="button" onClick={onBack}>
-        <span aria-hidden="true">←</span> Back
-      </button>
+    <main
+      className="workspace-main home-main manual-report voice-report"
+      aria-labelledby="voice-note-title"
+    >
+      <CaseHeader onBack={onBack} percent={voiceProgress(filledFields, 0)} />
 
       <h1 id="voice-note-title" ref={headingRef} tabIndex={-1}>
         New deviation

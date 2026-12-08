@@ -361,7 +361,7 @@ export default function ImageFlow({ onExit }: ImageFlowProps) {
 }
 
 /** Circle that fills up as the case gets more complete. */
-function ProgressRing({ percent }: { percent: number }) {
+export function ProgressRing({ percent }: { percent: number }) {
   const radius = 22
   const circumference = 2 * Math.PI * radius
 
