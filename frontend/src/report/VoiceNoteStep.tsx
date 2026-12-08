@@ -1,14 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import VoiceRecorder from '../VoiceRecorder'
+import { sourceOptions, type ReportSource } from './sources'
 import '../ManualReport.css'
 
-export type ReportSource =
-  | 'own_observation'
-  | 'letter_or_email'
-  | 'colleague'
-  | 'client'
-  | 'audit'
-  | 'other'
+export type { ReportSource }
 
 /** What "Voice note 1" hands over to the next step of the voice report flow. */
 export type VoiceNoteDraft = {
@@ -20,18 +15,11 @@ export type VoiceNoteDraft = {
 }
 
 type VoiceNoteStepProps = {
+  /** Fills the form again, for example when the user comes back from Voice note 2. */
+  initialDraft?: VoiceNoteDraft | null
   onBack: () => void
   onNext: (draft: VoiceNoteDraft) => void
 }
-
-const sourceOptions: { value: ReportSource; label: string }[] = [
-  { value: 'own_observation', label: 'Own observation' },
-  { value: 'letter_or_email', label: 'Letter or email' },
-  { value: 'colleague', label: 'Colleague' },
-  { value: 'client', label: 'Client' },
-  { value: 'audit', label: 'Audit' },
-  { value: 'other', label: 'Other' },
-]
 
 /** Formats a date as the local "YYYY-MM-DDTHH:mm" text a datetime-local input expects. */
 function toDateTimeInputValue(date: Date) {
@@ -43,11 +31,13 @@ function toDateTimeInputValue(date: Date) {
 }
 
 /** Voice note 1: source, title, time and a voice recording of the deviation. */
-export default function VoiceNoteStep({ onBack, onNext }: VoiceNoteStepProps) {
-  const [source, setSource] = useState<ReportSource | ''>('')
-  const [title, setTitle] = useState('')
-  const [occurredAt, setOccurredAt] = useState(() => toDateTimeInputValue(new Date()))
-  const [recording, setRecording] = useState<Blob | null>(null)
+export default function VoiceNoteStep({ initialDraft, onBack, onNext }: VoiceNoteStepProps) {
+  const [source, setSource] = useState<ReportSource | ''>(initialDraft?.source ?? '')
+  const [title, setTitle] = useState(initialDraft?.title ?? '')
+  const [occurredAt, setOccurredAt] = useState(() =>
+    toDateTimeInputValue(initialDraft ? new Date(initialDraft.occurredAt) : new Date()),
+  )
+  const [recording, setRecording] = useState<Blob | null>(initialDraft?.recording ?? null)
   const headingRef = useRef<HTMLHeadingElement>(null)
 
   // Move keyboard and screen reader focus to the heading when the screen opens.

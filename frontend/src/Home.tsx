@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { getDeviations, getProjects, type Deviation, type Project, type User } from './api'
 import ImageFlow from './ImageFlow'
-import VoiceNoteStep from './report/VoiceNoteStep'
+import VoiceNoteStep, { type VoiceNoteDraft } from './report/VoiceNoteStep'
+import VoiceTranscriptStep, { type VoiceTranscriptResult } from './report/VoiceTranscriptStep'
 import { useToast } from './toast/toastContext'
 import './Workspace.css'
 import './Home.css'
@@ -18,7 +19,10 @@ type ReportsState =
   | { kind: 'error' }
   | { kind: 'loaded'; deviations: Deviation[]; projects: Project[] }
 
-type View = 'home' | 'location' | 'new' | 'image' | 'voice' | 'profile'
+type View = 'home' | 'location' | 'new' | 'image' | 'voice' | 'voice-transcript' | 'profile'
+
+/** Voice note 2 text, kept together with the recording it belongs to. */
+type SavedTranscript = VoiceTranscriptResult & { recording: Blob }
 
 const recentLimit = 5
 
@@ -34,6 +38,21 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
   const headingRef = useRef<HTMLHeadingElement>(null)
   const hasOpened = useRef(false)
   const toast = useToast()
+  // The voice report in progress, so Back keeps what the user already entered.
+  const [voiceDraft, setVoiceDraft] = useState<VoiceNoteDraft | null>(null)
+  const [savedTranscript, setSavedTranscript] = useState<SavedTranscript | null>(null)
+
+  function startVoiceReport() {
+    setVoiceDraft(null)
+    setSavedTranscript(null)
+    setView('voice')
+  }
+
+  function leaveVoiceReport() {
+    setVoiceDraft(null)
+    setSavedTranscript(null)
+    setView('new')
+  }
 
   useEffect(() => {
     let ignore = false
@@ -186,7 +205,7 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
           <button
             className="workspace-card workspace-card-primary image-card image-card-start"
             type="button"
-            onClick={() => setView('voice')}
+            onClick={startVoiceReport}
           >
             <span className="workspace-card-copy">
               <strong>Voice note</strong>
@@ -208,9 +227,25 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
         </main>
       ) : view === 'voice' ? (
         <VoiceNoteStep
-          onBack={() => setView('new')}
-          // Placeholder until Voice note 2 is connected.
-          onNext={() => toast.show('Voice note 1 saved, Voice note 2 comes next', 'success')}
+          initialDraft={voiceDraft}
+          onBack={leaveVoiceReport}
+          onNext={(draft) => {
+            setVoiceDraft(draft)
+            // A new recording needs a new transcript.
+            if (savedTranscript?.recording !== draft.recording) setSavedTranscript(null)
+            setView('voice-transcript')
+          }}
+        />
+      ) : view === 'voice-transcript' && voiceDraft ? (
+        <VoiceTranscriptStep
+          draft={voiceDraft}
+          saved={savedTranscript}
+          onBack={(current) => {
+            setSavedTranscript({ ...current, recording: voiceDraft.recording })
+            setView('voice')
+          }}
+          // Placeholder until saving to the backend is connected.
+          onNext={() => toast.show('Transcript saved, details come next', 'success')}
         />
       ) : view === 'image' ? (
         <ImageFlow onExit={() => setView('new')} />
