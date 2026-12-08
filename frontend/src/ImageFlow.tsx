@@ -1,3 +1,4 @@
+import ImageAnnotator from './ImageAnnotator'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import './ImageFlow.css'
 
@@ -115,6 +116,9 @@ export default function ImageFlow({ onExit }: ImageFlowProps) {
   const [occurredAt, setOccurredAt] = useState(localNow)
   const [image, setImage] = useState<File | null>(null)
   const [imageError, setImageError] = useState('')
+  // Marking up: the editor is open; originalImage keeps the unmarked image so markings can be removed.
+  const [isMarkingUp, setIsMarkingUp] = useState(false)
+  const [originalImage, setOriginalImage] = useState<File | null>(null)
   // True while the (mocked) image analysis runs after an image is added.
   const [isProcessing, setIsProcessing] = useState(false)
   // True while the title is the generated suggestion; false once the user edits it.
@@ -196,6 +200,7 @@ export default function ImageFlow({ onExit }: ImageFlowProps) {
     }
     setImageError('')
     setImage(file)
+    setOriginalImage(null) // a new image has no markings yet
 
     // Keep a title the user typed themselves; otherwise suggest one from the image.
     const keepOwnTitle = title.trim() !== '' && !titleSuggested
@@ -217,6 +222,8 @@ export default function ImageFlow({ onExit }: ImageFlowProps) {
     window.clearTimeout(processingTimer.current)
     setIsProcessing(false)
     setImage(null)
+    setOriginalImage(null)
+    setIsMarkingUp(false)
     // A suggested title belonged to that image, so it goes too. A typed title stays.
     if (titleSuggested) {
       setTitle('')
@@ -315,7 +322,17 @@ export default function ImageFlow({ onExit }: ImageFlowProps) {
                 onChange={(event) => pickImage(event.currentTarget)}
               />
 
-              {image ? (
+              {image && isMarkingUp ? (
+                <ImageAnnotator
+                  file={image}
+                  onSave={(marked) => {
+                    if (!originalImage) setOriginalImage(image) // keep the unmarked version
+                    setImage(marked)
+                    setIsMarkingUp(false)
+                  }}
+                  onCancel={() => setIsMarkingUp(false)}
+                />
+              ) : image ? (
                 <div className="image-flow-preview">
                   <ImagePreview file={image} />
                   {isProcessing && (
@@ -324,9 +341,31 @@ export default function ImageFlow({ onExit }: ImageFlowProps) {
                       Analysing image and generating a title…
                     </p>
                   )}
-                  <button className="text-button" type="button" onClick={removeImage}>
-                    Remove image
-                  </button>
+                  <div className="image-flow-image-actions">
+                    <button
+                      className="text-button"
+                      type="button"
+                      disabled={isProcessing}
+                      onClick={() => setIsMarkingUp(true)}
+                    >
+                      ✏️ {originalImage ? 'Add more markings' : 'Add markings'}
+                    </button>
+                    {originalImage && (
+                      <button
+                        className="text-button"
+                        type="button"
+                        onClick={() => {
+                          setImage(originalImage)
+                          setOriginalImage(null)
+                        }}
+                      >
+                        Remove markings
+                      </button>
+                    )}
+                    <button className="text-button" type="button" onClick={removeImage}>
+                      Remove image
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <button
@@ -382,7 +421,7 @@ export default function ImageFlow({ onExit }: ImageFlowProps) {
             <button
               className="primary-button image-flow-next"
               type="submit"
-              disabled={isProcessing}
+              disabled={isProcessing || isMarkingUp}
             >
               Next
             </button>

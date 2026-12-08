@@ -570,3 +570,83 @@
   color: #4e5b53;
   font-size: .9rem;
 }
+
+/* Buttons under the image preview */
+.image-flow-image-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+/* Image mark-up editor */
+.annotator {
+  display: grid;
+  gap: 12px;
+}
+
+.annotator-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+}
+
+.annotator-tools {
+  display: flex;
+  gap: 6px;
+}
+
+.annotator-colour {
+  width: 32px;
+  height: 32px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #cbd6c9;
+  cursor: pointer;
+}
+
+.annotator-colour[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px #365747;
+}
+
+.annotator-tool {
+  padding: 6px 14px;
+  border: 1px solid #9aa596;
+  border-radius: 999px;
+  background: #fff;
+  color: #1e2822;
+  font: inherit;
+  cursor: pointer;
+}
+
+.annotator-tool[aria-pressed='true'] {
+  border-color: #365747;
+  background: #365747;
+  color: #fff;
+}
+
+.annotator-tool:disabled {
+  opacity: .45;
+  cursor: default;
+}
+
+.annotator-canvas {
+  width: 100%;
+  max-height: 70vh;
+  object-fit: contain;
+  border: 1px solid #cbd6c9;
+  border-radius: 12px;
+  background: #fff;
+  cursor: crosshair;
+  touch-action: none; /* draw with a finger instead of scrolling the page */
+}
+
+.annotator-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.annotator-actions .primary-button {
+  min-width: 160px;
+}
