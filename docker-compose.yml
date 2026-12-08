@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - db_data:/var/lib/postgresql/data
     healthcheck:
@@ -27,8 +27,8 @@ services:
       RUSTFS_CONSOLE_ADDRESS: ":9001"   # web console
       RUSTFS_OBS_LOG_DIRECTORY: ""      # log to stdout, so `docker compose logs` shows it
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
     volumes:
       - storage_data:/data
     healthcheck:
@@ -50,7 +50,7 @@ services:
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in .env (long random string)}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}   # local dev runs on http://; use true behind HTTPS
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     volumes:
       - ./backend/app:/app/app                 # live code reload in dev
       - ./backend/migrations:/app/migrations   # new migrations without rebuild
@@ -72,7 +72,7 @@ services:
       # testing on a phone (its camera needs HTTPS). localhost then needs https too.
       VITE_HTTPS: ${VITE_HTTPS:-false}
     ports:
-      - "5173:5173"
+      - "127.0.0.1:5173:5173"
     volumes:
       - ./frontend:/app      # live reload of your code
       - /app/node_modules    # keep the image's node_modules (not your Windows one)
