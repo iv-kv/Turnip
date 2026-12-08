@@ -236,3 +236,151 @@
   font-weight: 600;
   vertical-align: middle;
 }
+
+/* ---------------------------------------------------------------------------
+   Details step (step 2)
+   Selectors use two classes (.image-flow-form .login-field ...), so they win
+   over the shared .login-field rules in App.css whichever file loads last.
+   --------------------------------------------------------------------------- */
+
+/* Dropdowns: sage green with a white triangle until something is chosen. */
+.image-flow-form .login-field select {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0 3rem 0 1rem;
+  border: 1px solid transparent; /* same size before and after choosing */
+  border-radius: 0.75rem;
+  background-color: #9aa596;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='12' viewBox='0 0 16 12'%3E%3Cpath d='M1 1h14L8 11z' fill='%23ffffff' stroke='%23ffffff' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 1rem center;
+  background-size: 1rem auto;
+  color: #ffffff;
+  font: inherit;
+  font-size: 1.05rem;
+  cursor: pointer;
+}
+
+/* "Choose…" is white too, like in the design. */
+.image-flow-form .login-field select:invalid {
+  color: #ffffff;
+}
+
+/* After an option is chosen: white field with the same border as the text fields. */
+.image-flow-form .login-field select:valid {
+  background-color: #ffffff;
+  color: #1e2822;
+  border-color: #9aa596;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='12' viewBox='0 0 16 12'%3E%3Cpath d='M1 1h14L8 11z' fill='%23365747' stroke='%23365747' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+.image-flow-form .login-field select:valid:hover {
+  border-color: #365747;
+}
+
+/* Keep the opened list readable (dark text on white). */
+.image-flow-form .login-field select option {
+  color: #1e2822;
+  background: #ffffff;
+}
+
+/* No ring on mouse click; the ring below shows only when tabbing with the keyboard.
+   :focus must come before :focus-visible, or it would hide the keyboard ring too. */
+.image-flow-form .login-field select:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.image-flow-form .login-field select:focus-visible {
+  outline: 2px solid #365747;
+  outline-offset: 3px;
+}
+
+/* Additional note */
+.image-flow-form .login-field textarea {
+  font: inherit;
+  color: #1e2822;
+  resize: vertical;
+  padding: 0.75rem 1rem;
+}
+
+.image-flow-form .login-field textarea:hover {
+  border-color: #365747;
+}
+
+.image-flow-form .login-field textarea:focus {
+  outline: none;
+  border-color: #365747;
+}
+
+/* Risk matrix: one click sets probability (rows) and consequence (columns). */
+.image-flow-risk {
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+
+.image-flow-risk legend {
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+  padding: 0;
+}
+
+.image-flow-required {
+  color: #a1261b;
+}
+
+.image-flow-hint {
+  color: #4e5b53;
+  margin: 0 0 0.75rem;
+}
+
+.risk-matrix {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.risk-matrix-row {
+  display: grid;
+  grid-template-columns: 5rem repeat(3, 3.5rem);
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.risk-matrix-label {
+  color: #1e2822;
+}
+
+.risk-matrix-col {
+  text-align: center;
+}
+
+.risk-matrix-cell {
+  width: 3.5rem;
+  height: 3.5rem;
+  border: 2px solid transparent;
+  border-radius: 0.6rem;
+  cursor: pointer;
+  transition: filter 0.15s;
+}
+
+.risk-matrix-cell:hover {
+  filter: brightness(0.96);
+}
+
+.risk-matrix-cell[data-risk='low'] { background: #93b1a0; }
+.risk-matrix-cell[data-risk='medium'] { background: #ebd79e; }
+.risk-matrix-cell[data-risk='high'] { background: #cb9898; }
+
+.risk-matrix-cell[aria-pressed='true'] {
+  border-color: #365747;
+}
+
+.image-flow-risk-chosen {
+  color: #b5562b;
+  font-weight: 600;
+  margin: 0;
+}

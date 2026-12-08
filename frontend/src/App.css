@@ -82,7 +82,9 @@ body {
   font-weight: 600;
 }
 
-.login-field input {
+.login-field input,
+.login-field select,
+.login-field textarea {
   box-sizing: border-box;
   width: 100%;
   min-height: 52px;
