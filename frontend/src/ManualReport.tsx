@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import {
   createDeviation,
   getProjects,
+  transcribeVoiceNote,
   uploadDeviationAttachment,
   type Deviation,
   type Project,
   type SiteSpot,
 } from './api'
 import VoiceRecorder from './VoiceRecorder'
+import VoiceNoteDetails from './VoiceNoteDetails'
 import './ManualReport.css'
 
 type ManualReportProps = {
@@ -18,7 +20,7 @@ type ManualReportProps = {
   spot?: SiteSpot
 }
 
-type Step = 'project' | 'method' | 'details' | 'review' | 'sent'
+type Step = 'project' | 'method' | 'details' | 'voice-details' | 'review' | 'sent'
 
 type Photo = {
   id: number
@@ -102,9 +104,18 @@ export default function ManualReport({
   const [location, setLocation] = useState(spot?.label ?? '')
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
+  const [additionalNote, setAdditionalNote] = useState('')
   const [recording, setRecording] = useState<Blob | null>(null)
+  const [isTranscribing, setIsTranscribing] = useState(false)
+  const [transcriptionError, setTranscriptionError] = useState('')
+  const transcriptionRequest = useRef<symbol | null>(null)
+  const [newTranscript, setNewTranscript] = useState('')
+  const latestDescription = useRef('')
+  const lastAutomaticTranscript = useRef<string | null>(null)
+  const lastTranscribedRecording = useRef<Blob | null>(null)
   const [photos, setPhotos] = useState<Photo[]>([])
   const [step, setStep] = useState<Step>(spot ? 'method' : 'project')
+  const [reviewFrom, setReviewFrom] = useState<'details' | 'voice-details'>('details')
   const [photoError, setPhotoError] = useState('')
   const [sendError, setSendError] = useState('')
   const [isSending, setIsSending] = useState(false)
@@ -165,6 +176,67 @@ export default function ManualReport({
         ? 'Add a title to continue.'
         : 'Add a description, voice note, or photo to continue.')
 
+  function updateDescription(value: string) {
+    latestDescription.current = value
+    setDescription(value)
+  }
+
+  function applyTranscript(text: string) {
+    lastAutomaticTranscript.current = text
+    updateDescription(text)
+    setNewTranscript('')
+  }
+
+  function changeRecording(nextRecording: Blob | null) {
+    lastTranscribedRecording.current = null
+    setNewTranscript('')
+    transcriptionRequest.current = null
+    setIsTranscribing(false)
+    setTranscriptionError('')
+    setRecording(nextRecording)
+  }
+
+  async function transcribeRecording() {
+    if (!recording || !audioExtension || audioError || transcriptionRequest.current) return
+
+    const requestId = Symbol()
+    transcriptionRequest.current = requestId
+    setTranscriptionError('')
+    setIsTranscribing(true)
+
+    try {
+      const { text } = await transcribeVoiceNote(
+        recording,
+        `voice-note.${audioExtension}`,
+      )
+      if (transcriptionRequest.current !== requestId) return
+
+      const transcript = text.trim()
+      if (!transcript) throw new Error('Empty transcription')
+
+      const nextText = transcript.slice(0, 2000)
+      const currentText = latestDescription.current
+      lastTranscribedRecording.current = recording
+
+      if (!currentText.trim() || currentText === lastAutomaticTranscript.current) {
+        applyTranscript(nextText)
+      } else {
+        setNewTranscript(nextText)
+      }
+    } catch {
+      if (transcriptionRequest.current === requestId) {
+        setTranscriptionError(
+          'Could not transcribe the recording. Try again or type the description yourself.',
+        )
+      }
+    } finally {
+      if (transcriptionRequest.current === requestId) {
+        transcriptionRequest.current = null
+        setIsTranscribing(false)
+      }
+    }
+  }
+
   function goBack() {
     if (sending.current || (step === 'review' && submission.current)) return
 
@@ -180,8 +252,11 @@ export default function ManualReport({
       case 'details':
         setStep('method')
         break
-      case 'review':
+      case 'voice-details':
         setStep('details')
+        break
+      case 'review':
+        setStep(reviewFrom)
         break
     }
   }
@@ -244,6 +319,7 @@ export default function ManualReport({
           project_id: selectedProject.id,
           title: trimmedTitle,
           description: trimmedDescription || undefined,
+          additional_note: additionalNote.trim() || undefined,
           location: trimmedLocation || undefined,
           // The spot's GPS point, when the QR spot has one.
           latitude: spot?.latitude ?? undefined,
@@ -539,7 +615,10 @@ export default function ManualReport({
             className="login-form"
             onSubmit={(event) => {
               event.preventDefault()
-              if (canReview) setStep('review')
+              if (canReview) {
+                setReviewFrom('details')
+                setStep('review')
+              }
             }}
           >
             <div className="login-field">
@@ -560,7 +639,7 @@ export default function ManualReport({
               <textarea
                 id="report-description"
                 value={description}
-                onChange={(event) => setDescription(event.target.value)}
+                onChange={(event) => updateDescription(event.target.value)}
                 maxLength={2000}
                 placeholder="What happened?"
                 rows={4}
@@ -571,18 +650,33 @@ export default function ManualReport({
               <h3 id="report-voice-heading" tabIndex={-1}>Voice note</h3>
               <VoiceRecorder
                 recording={recording}
-                onRecordingChange={setRecording}
+                onRecordingChange={changeRecording}
               />
               {recording && (
                 <button
                   className="text-button"
                   type="button"
-                  onClick={() => setRecording(null)}
+                  onClick={() => changeRecording(null)}
                 >
                   Remove voice note
                 </button>
               )}
             </section>
+
+            {recording && (
+              <button
+                className="primary-button"
+                type="button"
+                onClick={() => {
+                  setStep('voice-details')
+                  if (recording !== lastTranscribedRecording.current) {
+                    void transcribeRecording()
+                  }
+                }}
+              >
+                Add details
+              </button>
+            )}
 
             <section aria-label="Photos">
               <button
@@ -619,6 +713,71 @@ export default function ManualReport({
         </>
       )}
 
+      {step === 'voice-details' && (
+        <form
+          className="login-form"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (canReview && !isTranscribing) {
+              setReviewFrom('voice-details')
+              setStep('review')
+            }
+          }}
+        >
+          <VoiceNoteDetails
+            description={description}
+            onDescriptionChange={updateDescription}
+          />
+          <div className="login-field">
+            <label htmlFor="voice-additional-note">
+              Additional manual note (optional)
+            </label>
+            <textarea
+              id="voice-additional-note"
+              value={additionalNote}
+              maxLength={2000}
+              onChange={(event) => setAdditionalNote(event.target.value)}
+              rows={3}
+            />
+          </div>
+
+          {isTranscribing && <p role="status">Transcribing…</p>}
+          {newTranscript && (
+            <div>
+              <p>New transcription</p>
+              <p>{newTranscript}</p>
+              <button
+                className="text-button"
+                type="button"
+                onClick={() => applyTranscript(newTranscript)}
+              >
+                Use new transcription
+              </button>
+            </div>
+          )}
+          {transcriptionError && (
+            <>
+              <p role="alert">{transcriptionError}</p>
+              <button
+                className="text-button"
+                type="button"
+                onClick={() => void transcribeRecording()}
+              >
+                Try again
+              </button>
+            </>
+          )}
+          <button
+            className="primary-button"
+            type="submit"
+            disabled={!canReview || isTranscribing}
+          >
+            Review report
+          </button>
+          {!canReview && <p>{reviewHint}</p>}
+        </form>
+      )}
+
       {step === 'review' && (
         <>
           <h2>Review report</h2>
@@ -635,6 +794,13 @@ export default function ManualReport({
               <>
                 <dt>Description</dt>
                 <dd>{trimmedDescription}</dd>
+              </>
+            )}
+
+            {additionalNote.trim() && (
+              <>
+                <dt>Additional note</dt>
+                <dd>{additionalNote.trim()}</dd>
               </>
             )}
 

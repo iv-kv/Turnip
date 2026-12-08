@@ -9,7 +9,16 @@ from sqlalchemy.orm import Session
 from app import storage
 from app.config import settings
 from app.db import SessionLocal, get_db
-from app.routers import attachments, auth, dev, deviations, projects, site_spots, users
+from app.routers import (
+    attachments,
+    auth,
+    dev,
+    deviations,
+    projects,
+    site_spots,
+    transcriptions,
+    users,
+)
 from app.seed import seed_demo_data, seed_demo_site_spots
 
 logger = logging.getLogger("uvicorn.error")
@@ -39,6 +48,7 @@ app.include_router(users.router)
 app.include_router(deviations.router)
 app.include_router(attachments.router)
 app.include_router(site_spots.router)
+app.include_router(transcriptions.router)
 if settings.seed_demo_data:
     app.include_router(dev.router)
 
@@ -47,7 +57,10 @@ if settings.seed_demo_data:
 async def limit_upload_size(request: Request, call_next):
     """Turn away too-big uploads from the Content-Length header, before the
     body is read: otherwise the server would first receive the whole file."""
-    if request.method == "POST" and request.url.path.endswith("/attachments"):
+    if request.method == "POST" and (
+        request.url.path.endswith("/attachments")
+        or request.url.path == "/api/transcriptions"
+    ):
         length = request.headers.get("content-length")
         if length is None or not length.isdigit():
             return JSONResponse({"detail": "Content-Length header required"}, status_code=411)
