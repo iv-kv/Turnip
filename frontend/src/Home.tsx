@@ -15,7 +15,7 @@ type ReportsState =
   | { kind: 'error' }
   | { kind: 'loaded'; deviations: Deviation[]; projects: Project[] }
 
-type View = 'home' | 'new' | 'profile'
+type View = 'home' | 'location' | 'new' | 'profile'
 
 const recentLimit = 5
 
@@ -156,10 +156,24 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
             Sign out
           </button>
         </main>
-      ) : view === 'new' ? (
-        <main className="workspace-main home-main" aria-labelledby="new-title">
+      ) : view === 'location' ? (
+        <main className="workspace-main home-main" aria-labelledby="location-title">
           <button className="text-button login-back" type="button" onClick={() => setView('home')}>
             <span aria-hidden="true">←</span> Back to home
+          </button>
+          <h1 id="location-title" ref={headingRef} tabIndex={-1}>
+            Where is the deviation?
+          </h1>
+          <p className="workspace-intro">Add the location of the deviation.</p>
+          {/* Placeholder: real GPS comes later */}
+          <button className="primary-button" type="button" onClick={() => setView('new')}>
+            📍 Use GPS
+          </button>
+        </main>
+      ) : view === 'new' ? (
+        <main className="workspace-main home-main" aria-labelledby="new-title">
+          <button className="text-button login-back" type="button" onClick={() => setView('location')}>
+            <span aria-hidden="true">←</span> Back
           </button>
           <h1 id="new-title" ref={headingRef} tabIndex={-1}>
             New deviation
@@ -177,7 +191,7 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
             <button
               className="workspace-card workspace-card-primary home-new"
               type="button"
-              onClick={() => setView('new')}
+              onClick={() => setView('location')}
             >
               <span className="workspace-document" aria-hidden="true">＋</span>
               <span className="workspace-card-copy">
