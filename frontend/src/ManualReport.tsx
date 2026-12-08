@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import {
   createDeviation,
   getProjects,
+  transcribeVoiceNote,
   uploadDeviationAttachment,
   type Deviation,
   type Project,
   type SiteSpot,
 } from './api'
 import VoiceRecorder from './VoiceRecorder'
+import VoiceNoteDetails from './VoiceNoteDetails'
 import './ManualReport.css'
 
 type ManualReportProps = {
@@ -18,7 +20,7 @@ type ManualReportProps = {
   spot?: SiteSpot
 }
 
-type Step = 'project' | 'method' | 'details' | 'review' | 'sent'
+type Step = 'project' | 'method' | 'details' | 'voice-details' | 'review' | 'sent'
 
 type Photo = {
   id: number
@@ -103,8 +105,12 @@ export default function ManualReport({
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [recording, setRecording] = useState<Blob | null>(null)
+  const [isTranscribing, setIsTranscribing] = useState(false)
+  const [transcriptionError, setTranscriptionError] = useState('')
+  const transcriptionRequest = useRef<symbol | null>(null)
   const [photos, setPhotos] = useState<Photo[]>([])
   const [step, setStep] = useState<Step>(spot ? 'method' : 'project')
+  const [reviewFrom, setReviewFrom] = useState<'details' | 'voice-details'>('details')
   const [photoError, setPhotoError] = useState('')
   const [sendError, setSendError] = useState('')
   const [isSending, setIsSending] = useState(false)
@@ -165,6 +171,48 @@ export default function ManualReport({
         ? 'Add a title to continue.'
         : 'Add a description, voice note, or photo to continue.')
 
+  function changeRecording(nextRecording: Blob | null) {
+    transcriptionRequest.current = null
+    setIsTranscribing(false)
+    setTranscriptionError('')
+    setRecording(nextRecording)
+  }
+
+  async function transcribeRecording() {
+    if (!recording || !audioExtension || audioError || transcriptionRequest.current) return
+
+    const requestId = Symbol()
+    transcriptionRequest.current = requestId
+    setTranscriptionError('')
+    setIsTranscribing(true)
+
+    try {
+      const { text } = await transcribeVoiceNote(
+        recording,
+        `voice-note.${audioExtension}`,
+      )
+      if (transcriptionRequest.current !== requestId) return
+
+      const transcript = text.trim()
+      if (!transcript) throw new Error('Empty transcription')
+
+      setDescription((current) =>
+        current.trim() ? current : transcript.slice(0, 2000),
+      )
+    } catch {
+      if (transcriptionRequest.current === requestId) {
+        setTranscriptionError(
+          'Could not transcribe the recording. Try again or type the description yourself.',
+        )
+      }
+    } finally {
+      if (transcriptionRequest.current === requestId) {
+        transcriptionRequest.current = null
+        setIsTranscribing(false)
+      }
+    }
+  }
+
   function goBack() {
     if (sending.current || (step === 'review' && submission.current)) return
 
@@ -180,8 +228,11 @@ export default function ManualReport({
       case 'details':
         setStep('method')
         break
-      case 'review':
+      case 'voice-details':
         setStep('details')
+        break
+      case 'review':
+        setStep(reviewFrom)
         break
     }
   }
@@ -539,7 +590,10 @@ export default function ManualReport({
             className="login-form"
             onSubmit={(event) => {
               event.preventDefault()
-              if (canReview) setStep('review')
+              if (canReview) {
+                setReviewFrom('details')
+                setStep('review')
+              }
             }}
           >
             <div className="login-field">
@@ -571,18 +625,31 @@ export default function ManualReport({
               <h3 id="report-voice-heading" tabIndex={-1}>Voice note</h3>
               <VoiceRecorder
                 recording={recording}
-                onRecordingChange={setRecording}
+                onRecordingChange={changeRecording}
               />
               {recording && (
                 <button
                   className="text-button"
                   type="button"
-                  onClick={() => setRecording(null)}
+                  onClick={() => changeRecording(null)}
                 >
                   Remove voice note
                 </button>
               )}
             </section>
+
+            {recording && (
+              <button
+                className="primary-button"
+                type="button"
+                onClick={() => {
+                  setStep('voice-details')
+                  if (!description.trim()) void transcribeRecording()
+                }}
+              >
+                Add details
+              </button>
+            )}
 
             <section aria-label="Photos">
               <button
@@ -617,6 +684,45 @@ export default function ManualReport({
             )}
           </form>
         </>
+      )}
+
+      {step === 'voice-details' && (
+        <form
+          className="login-form"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (canReview && !isTranscribing) {
+              setReviewFrom('voice-details')
+              setStep('review')
+            }
+          }}
+        >
+          <VoiceNoteDetails
+            description={description}
+            onDescriptionChange={setDescription}
+          />
+          {isTranscribing && <p role="status">Transcribing…</p>}
+          {transcriptionError && (
+            <>
+              <p role="alert">{transcriptionError}</p>
+              <button
+                className="text-button"
+                type="button"
+                onClick={() => void transcribeRecording()}
+              >
+                Try again
+              </button>
+            </>
+          )}
+          <button
+            className="primary-button"
+            type="submit"
+            disabled={!canReview || isTranscribing}
+          >
+            Review report
+          </button>
+          {!canReview && <p>{reviewHint}</p>}
+        </form>
       )}
 
       {step === 'review' && (

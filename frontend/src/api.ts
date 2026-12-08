@@ -145,6 +145,19 @@ export function uploadDeviationAttachment(
   })
 }
 
+export function transcribeVoiceNote(
+  file: Blob,
+  filename: string,
+): Promise<{ text: string }> {
+  const form = new FormData()
+  form.append('file', file, filename)
+
+  return request<{ text: string }>('/api/transcriptions', {
+    method: 'POST',
+    body: form,
+  })
+}
+
 export type Project = {
   id: number
   name: string
