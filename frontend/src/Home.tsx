@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { getDeviations, getProjects, type Deviation, type Project, type User } from './api'
+import VoiceNoteStep from './report/VoiceNoteStep'
+import { useToast } from './toast/toastContext'
 import './Workspace.css'
 import './Home.css'
 
@@ -30,6 +32,7 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
   const [showAll, setShowAll] = useState(false)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const hasOpened = useRef(false)
+  const toast = useToast()
 
   useEffect(() => {
     let ignore = false
@@ -171,15 +174,11 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
           </button>
         </main>
       ) : view === 'new' ? (
-        <main className="workspace-main home-main" aria-labelledby="new-title">
-          <button className="text-button login-back" type="button" onClick={() => setView('location')}>
-            <span aria-hidden="true">←</span> Back
-          </button>
-          <h1 id="new-title" ref={headingRef} tabIndex={-1}>
-            New deviation
-          </h1>
-          <p className="workspace-intro">The new reporting flow will be here soon.</p>
-        </main>
+        <VoiceNoteStep
+          onBack={() => setView('location')}
+          // Placeholder until Voice note 2 is connected.
+          onNext={() => toast.show('Voice note 1 saved, Voice note 2 comes next', 'success')}
+        />
       ) : (
         <main className="workspace-main home-main" aria-labelledby="home-title">
           <h1 id="home-title" ref={headingRef} tabIndex={-1}>
