@@ -104,10 +104,15 @@ export default function ManualReport({
   const [location, setLocation] = useState(spot?.label ?? '')
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
+  const [additionalNote, setAdditionalNote] = useState('')
   const [recording, setRecording] = useState<Blob | null>(null)
   const [isTranscribing, setIsTranscribing] = useState(false)
   const [transcriptionError, setTranscriptionError] = useState('')
   const transcriptionRequest = useRef<symbol | null>(null)
+  const [newTranscript, setNewTranscript] = useState('')
+  const latestDescription = useRef('')
+  const lastAutomaticTranscript = useRef<string | null>(null)
+  const lastTranscribedRecording = useRef<Blob | null>(null)
   const [photos, setPhotos] = useState<Photo[]>([])
   const [step, setStep] = useState<Step>(spot ? 'method' : 'project')
   const [reviewFrom, setReviewFrom] = useState<'details' | 'voice-details'>('details')
@@ -171,7 +176,20 @@ export default function ManualReport({
         ? 'Add a title to continue.'
         : 'Add a description, voice note, or photo to continue.')
 
+  function updateDescription(value: string) {
+    latestDescription.current = value
+    setDescription(value)
+  }
+
+  function applyTranscript(text: string) {
+    lastAutomaticTranscript.current = text
+    updateDescription(text)
+    setNewTranscript('')
+  }
+
   function changeRecording(nextRecording: Blob | null) {
+    lastTranscribedRecording.current = null
+    setNewTranscript('')
     transcriptionRequest.current = null
     setIsTranscribing(false)
     setTranscriptionError('')
@@ -196,9 +214,15 @@ export default function ManualReport({
       const transcript = text.trim()
       if (!transcript) throw new Error('Empty transcription')
 
-      setDescription((current) =>
-        current.trim() ? current : transcript.slice(0, 2000),
-      )
+      const nextText = transcript.slice(0, 2000)
+      const currentText = latestDescription.current
+      lastTranscribedRecording.current = recording
+
+      if (!currentText.trim() || currentText === lastAutomaticTranscript.current) {
+        applyTranscript(nextText)
+      } else {
+        setNewTranscript(nextText)
+      }
     } catch {
       if (transcriptionRequest.current === requestId) {
         setTranscriptionError(
@@ -295,6 +319,7 @@ export default function ManualReport({
           project_id: selectedProject.id,
           title: trimmedTitle,
           description: trimmedDescription || undefined,
+          additional_note: additionalNote.trim() || undefined,
           location: trimmedLocation || undefined,
           // The spot's GPS point, when the QR spot has one.
           latitude: spot?.latitude ?? undefined,
@@ -614,7 +639,7 @@ export default function ManualReport({
               <textarea
                 id="report-description"
                 value={description}
-                onChange={(event) => setDescription(event.target.value)}
+                onChange={(event) => updateDescription(event.target.value)}
                 maxLength={2000}
                 placeholder="What happened?"
                 rows={4}
@@ -644,7 +669,9 @@ export default function ManualReport({
                 type="button"
                 onClick={() => {
                   setStep('voice-details')
-                  if (!description.trim()) void transcribeRecording()
+                  if (recording !== lastTranscribedRecording.current) {
+                    void transcribeRecording()
+                  }
                 }}
               >
                 Add details
@@ -699,9 +726,35 @@ export default function ManualReport({
         >
           <VoiceNoteDetails
             description={description}
-            onDescriptionChange={setDescription}
+            onDescriptionChange={updateDescription}
           />
+          <div className="login-field">
+            <label htmlFor="voice-additional-note">
+              Additional manual note (optional)
+            </label>
+            <textarea
+              id="voice-additional-note"
+              value={additionalNote}
+              maxLength={2000}
+              onChange={(event) => setAdditionalNote(event.target.value)}
+              rows={3}
+            />
+          </div>
+
           {isTranscribing && <p role="status">Transcribing…</p>}
+          {newTranscript && (
+            <div>
+              <p>New transcription</p>
+              <p>{newTranscript}</p>
+              <button
+                className="text-button"
+                type="button"
+                onClick={() => applyTranscript(newTranscript)}
+              >
+                Use new transcription
+              </button>
+            </div>
+          )}
           {transcriptionError && (
             <>
               <p role="alert">{transcriptionError}</p>
@@ -741,6 +794,13 @@ export default function ManualReport({
               <>
                 <dt>Description</dt>
                 <dd>{trimmedDescription}</dd>
+              </>
+            )}
+
+            {additionalNote.trim() && (
+              <>
+                <dt>Additional note</dt>
+                <dd>{additionalNote.trim()}</dd>
               </>
             )}
 

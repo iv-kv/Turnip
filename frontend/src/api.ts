@@ -28,6 +28,7 @@ export type Deviation = {
   id: number
   title: string
   description: string | null
+  additional_note?: string | null
   location: string | null // where on site, as text (GPS is latitude/longitude)
   latitude: number | null
   longitude: number | null
@@ -41,6 +42,7 @@ type CreateDeviationInput = {
   title: string
   project_id: number
   description?: string
+  additional_note?: string
   location?: string
   latitude?: number
   longitude?: number

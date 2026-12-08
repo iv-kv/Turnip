@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 
 @lru_cache(maxsize=1)
 def get_transcription_model() -> WhisperModel:
-    return WhisperModel("base", device="cpu", compute_type="int8")
+    return WhisperModel("small", device="cpu", compute_type="int8")
 
 
 @router.post("/api/transcriptions", dependencies=[Depends(get_current_user)])
