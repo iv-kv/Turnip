@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { getDeviations, getProjects, type Deviation, type Project, type User } from './api'
+import ImageFlow from './ImageFlow'
 import VoiceNoteStep from './report/VoiceNoteStep'
 import { useToast } from './toast/toastContext'
 import './Workspace.css'
@@ -17,7 +18,7 @@ type ReportsState =
   | { kind: 'error' }
   | { kind: 'loaded'; deviations: Deviation[]; projects: Project[] }
 
-type View = 'home' | 'location' | 'new' | 'profile'
+type View = 'home' | 'location' | 'new' | 'image' | 'voice' | 'profile'
 
 const recentLimit = 5
 
@@ -174,11 +175,45 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
           </button>
         </main>
       ) : view === 'new' ? (
+        <main className="workspace-main home-main" aria-labelledby="new-title">
+          <button className="text-button login-back" type="button" onClick={() => setView('location')}>
+            <span aria-hidden="true">←</span> Back
+          </button>
+          <h1 id="new-title" ref={headingRef} tabIndex={-1}>
+            New deviation
+          </h1>
+          <p className="workspace-intro">How do you want to report?</p>
+          <button
+            className="workspace-card workspace-card-primary image-card image-card-start"
+            type="button"
+            onClick={() => setView('voice')}
+          >
+            <span className="workspace-card-copy">
+              <strong>Voice note</strong>
+              <span>Record what happened, and Turnip writes it down for you.</span>
+            </span>
+            <span aria-hidden="true">→</span>
+          </button>
+          <button
+            className="workspace-card workspace-card-primary image-card image-card-start"
+            type="button"
+            onClick={() => setView('image')}
+          >
+            <span className="workspace-card-copy">
+              <strong>Image</strong>
+              <span>Start from a photo, screenshot or marked-up drawing.</span>
+            </span>
+            <span aria-hidden="true">→</span>
+          </button>
+        </main>
+      ) : view === 'voice' ? (
         <VoiceNoteStep
-          onBack={() => setView('location')}
+          onBack={() => setView('new')}
           // Placeholder until Voice note 2 is connected.
           onNext={() => toast.show('Voice note 1 saved, Voice note 2 comes next', 'success')}
         />
+      ) : view === 'image' ? (
+        <ImageFlow onExit={() => setView('new')} />
       ) : (
         <main className="workspace-main home-main" aria-labelledby="home-title">
           <h1 id="home-title" ref={headingRef} tabIndex={-1}>
