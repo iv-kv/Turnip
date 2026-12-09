@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import VoiceRecorder from '../VoiceRecorder'
 import CaseHeader from './CaseHeader'
 import { voiceProgress } from './progress'
+import ProjectPicker from './ProjectPicker'
 import { sourceOptions, type ReportSource } from './sources'
 import '../ManualReport.css'
 import './VoiceReport.css'
@@ -10,6 +11,7 @@ export type { ReportSource }
 
 /** What "Voice note 1" hands over to the next step of the voice report flow. */
 export type VoiceNoteDraft = {
+  projectId: number
   source: ReportSource
   title: string
   /** When the deviation happened, as an ISO 8601 string. */
@@ -35,6 +37,7 @@ function toDateTimeInputValue(date: Date) {
 
 /** Voice note 1: source, title, time and a voice recording of the deviation. */
 export default function VoiceNoteStep({ initialDraft, onBack, onNext }: VoiceNoteStepProps) {
+  const [projectId, setProjectId] = useState<number | null>(initialDraft?.projectId ?? null)
   const [source, setSource] = useState<ReportSource | ''>(initialDraft?.source ?? '')
   const [title, setTitle] = useState(initialDraft?.title ?? '')
   const [occurredAt, setOccurredAt] = useState(() =>
@@ -53,6 +56,7 @@ export default function VoiceNoteStep({ initialDraft, onBack, onNext }: VoiceNot
   const hasValidDate = occurredAt !== '' && !Number.isNaN(occurredDate.getTime())
 
   const missing = [
+    !projectId && 'a project',
     !source && 'a source',
     !trimmedTitle && 'a title',
     !hasValidDate && 'a date and time',
@@ -77,8 +81,9 @@ export default function VoiceNoteStep({ initialDraft, onBack, onNext }: VoiceNot
         className="login-form"
         onSubmit={(event) => {
           event.preventDefault()
-          if (!source || !trimmedTitle || !hasValidDate || !recording) return
+          if (!projectId || !source || !trimmedTitle || !hasValidDate || !recording) return
           onNext({
+            projectId,
             source,
             title: trimmedTitle,
             occurredAt: occurredDate.toISOString(),
@@ -86,6 +91,8 @@ export default function VoiceNoteStep({ initialDraft, onBack, onNext }: VoiceNot
           })
         }}
       >
+        <ProjectPicker id="voice-note-project" value={projectId} onChange={setProjectId} />
+
         <div className="login-field">
           <label htmlFor="voice-note-source">Source</label>
           <select

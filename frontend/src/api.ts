@@ -170,6 +170,17 @@ export function getProjects(): Promise<Project[]> {
   return request<Project[]>('/api/projects')
 }
 
+/** A colleague who can be case officer or action owner (no email). */
+export type Person = {
+  id: number
+  name: string
+}
+
+/** Everyone in the company, sorted by name. Any signed-in user may call it. */
+export function getPeople(): Promise<Person[]> {
+  return request<Person[]>('/api/people')
+}
+
 // --- QR spots ---
 
 /** A fixed place on a project site with a QR code on it. */

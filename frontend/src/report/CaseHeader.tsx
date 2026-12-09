@@ -2,7 +2,8 @@ import { ProgressRing } from '../ImageFlow'
 import '../ImageFlow.css'
 
 type CaseHeaderProps = {
-  onBack: () => void
+  /** Leave out on the confirmation screen, which has no Back. */
+  onBack?: () => void
   /** How complete the case is, from 0 to 100. */
   percent: number
 }
@@ -11,9 +12,13 @@ type CaseHeaderProps = {
 export default function CaseHeader({ onBack, percent }: CaseHeaderProps) {
   return (
     <div className="image-flow-top">
-      <button className="text-button login-back" type="button" onClick={onBack}>
-        <span aria-hidden="true">←</span> Back
-      </button>
+      {onBack ? (
+        <button className="text-button login-back" type="button" onClick={onBack}>
+          <span aria-hidden="true">←</span> Back
+        </button>
+      ) : (
+        <span />
+      )}
 
       <div className="image-flow-status">
         <div className="image-flow-case">
