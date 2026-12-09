@@ -251,6 +251,36 @@ class DeviationRead(BaseModel):
     actions: list[ActionRead]
 
 
+class SimilarCase(BaseModel):
+    """A past case from the knowledge bank that looks like the new one."""
+
+    case_number: str
+    title: str
+
+
+class Suggestion(BaseModel):
+    """What the analysis of an image or voice note suggests for a new case.
+    The user sees each value as "Suggested" and can change it."""
+
+    title: str
+    category: ReportCategory
+    source: ReportSource | None
+    discipline: Discipline | None
+    phase: DesignPhase | None
+    probability: int | None
+    consequence: int | None
+    regulation: str | None
+    cause: str | None
+    solution: str | None
+    similar_cases: list[SimilarCase]
+
+
+class TextAnalysisRequest(BaseModel):
+    """What the reporter said, e.g. the transcript of their voice note."""
+
+    text: str = Field(min_length=1, max_length=10_000)
+
+
 class LoginRequest(BaseModel):
     email: str = Field(min_length=1, max_length=320)
     password: str = Field(min_length=1, max_length=72)  # bcrypt uses max 72 bytes

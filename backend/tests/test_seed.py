@@ -2,10 +2,9 @@
 import pytest
 from sqlalchemy import func, select
 
-from app.models import Deviation, Project, User, UserRole
+from app.models import Deviation, UserRole
 from app.schemas import DeviationCreate
-from app.seed import DEMO_PROJECTS, DEMO_USERS, load_demo_cases, seed_demo_cases
-from app.security import hash_password
+from app.seed import load_demo_cases, seed_demo_cases
 
 HISTORY = [case for case in load_demo_cases() if case["role"] == "history"]
 
@@ -29,17 +28,6 @@ def test_every_example_case_is_valid_for_the_api(case):
         cause_note=case["cause"],
         solution=case["solution"],
     )
-
-
-@pytest.fixture
-def demo_database(db):
-    """The demo projects and two demo engineers, as on a seeded database."""
-    db.add_all(Project(name=name) for name in DEMO_PROJECTS)
-    db.add_all(
-        User(name=name, email=email, role=role, password_hash=hash_password("x"))
-        for name, email, role in DEMO_USERS[:3]  # the admin and two engineers
-    )
-    db.commit()
 
 
 def find(db, title: str) -> Deviation:
