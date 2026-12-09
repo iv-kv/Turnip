@@ -20,7 +20,12 @@ from app.routers import (
     transcriptions,
     users,
 )
-from app.seed import seed_demo_data, seed_demo_site_spots, seed_missing_demo_users
+from app.seed import (
+    seed_demo_cases,
+    seed_demo_data,
+    seed_demo_site_spots,
+    seed_missing_demo_users,
+)
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -40,6 +45,8 @@ async def lifespan(app: FastAPI):
                 logger.info("Seeded %d demo site spots", spots)
             if added := seed_missing_demo_users(db):
                 logger.info("Seeded %d new demo users", added)
+            if cases := seed_demo_cases(db):
+                logger.info("Seeded %d demo history cases", cases)
     yield
 
 

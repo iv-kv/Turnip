@@ -1,9 +1,26 @@
 """Demo data for local development. Enabled with SEED_DEMO_DATA=true in .env."""
+import json
+import random
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
 from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import Deviation, Project, SiteSpot, User, UserRole
+from app.models import (
+    CaseStatus,
+    DesignPhase,
+    Deviation,
+    Discipline,
+    Project,
+    ReportCategory,
+    ReportSource,
+    SiteSpot,
+    User,
+    UserRole,
+)
+from app.routers.deviations import next_case_number
 from app.security import hash_password
 
 DEMO_PROJECTS = ["Fornebu school", "Bjørvika tower", "Lysaker bridge"]
@@ -123,3 +140,81 @@ def seed_demo_site_spots(db: Session) -> int:
     db.add_all(spots)
     db.commit()
     return len(spots)
+
+
+# Example cases, based on anonymised real deviations (see "inferred" in the file for what
+# was filled in by us). "history" cases go into the database as past cases; "demo" cases
+# are reported live in a demo, with a sample image (demo/files/) or a voice script.
+DEMO_CASES_FILE = Path(__file__).parent / "demo" / "cases.json"
+
+# Fixed, so everyone gets the same projects, people and dates for the history cases.
+DEMO_CASES_RANDOM_SEED = 2026
+
+
+def load_demo_cases() -> list[dict]:
+    with DEMO_CASES_FILE.open(encoding="utf-8") as file:
+        return json.load(file)
+
+
+def seed_demo_cases(db: Session) -> int:
+    """Add the history cases from demo/cases.json: past cases for the knowledge bank,
+    some on purpose without a cause or solution (the gap Turnip is about).
+
+    Only on a seeded database (it has the demo projects and engineers), and only once:
+    skipped when the history cases are already there. Returns how many cases it added.
+    """
+    history = [case for case in load_demo_cases() if case["role"] == "history"]
+    titles = [case["title"] for case in history]
+    if not history or db.scalar(select(exists().where(Deviation.title.in_(titles)))):
+        return 0
+
+    projects = db.scalars(
+        select(Project).where(Project.name.in_(DEMO_PROJECTS)).order_by(Project.id)
+    ).all()
+    engineers = db.scalars(
+        select(User)
+        .where(User.email.in_([email for _, email, _ in DEMO_USERS]))
+        .where(User.role == UserRole.ENGINEER)
+        .order_by(User.id)
+    ).all()
+    if not projects or len(engineers) < 2:
+        return 0
+
+    rng = random.Random(DEMO_CASES_RANDOM_SEED)
+    now = datetime.now(timezone.utc)
+    # Spread over the past two years, oldest first, so case numbers follow the dates.
+    days_ago = sorted((rng.randint(30, 730) for _ in history), reverse=True)
+
+    for case, days in zip(history, days_ago):
+        reporter, case_officer = rng.sample(engineers, 2)
+        occurred_at = now - timedelta(days=days)
+        # Like the app: only design deviations have a discipline and phase.
+        is_design = case["category"] == ReportCategory.DESIGN.value
+        db.add(
+            Deviation(
+                case_number=next_case_number(db),
+                title=case["title"],
+                description=case["description"],
+                additional_note=case.get("additional_note"),
+                project=rng.choice(projects),
+                reporter=reporter,
+                case_officer=case_officer,
+                status=CaseStatus(case["status"]),
+                source=ReportSource(case["source"]),
+                category=ReportCategory(case["category"]),
+                involved=case["involved"],
+                occurred_at=occurred_at,
+                created_at=occurred_at,
+                discipline=Discipline(case["discipline"]) if is_design else None,
+                phase=DesignPhase(case["phase"]) if is_design and case["phase"] else None,
+                probability=case["probability"],
+                consequence=case["consequence"],
+                regulation=case["regulation"],
+                # The root cause is free text, like in the app.
+                cause_note=case["cause"],
+                solution=case["solution"],
+            )
+        )
+        db.flush()  # so next_case_number sees this case's number
+    db.commit()
+    return len(history)
