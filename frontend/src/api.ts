@@ -36,6 +36,17 @@ export type Deviation = {
   reporter_id: number
   created_at: string
   attachments: Attachment[]
+  // new: filled in by the new reporting flows. Optional (?) until the backend has these
+  // columns; the report page shows each one as soon as the API sends it.
+  occurred_at?: string | null
+  discipline?: string | null
+  design_phase?: string | null
+  probability?: string | null
+  consequence?: string | null
+  regulation?: string | null
+  root_cause?: string | null
+  solution?: string | null
+  case_officer?: string | null
 }
 
 type CreateDeviationInput = {

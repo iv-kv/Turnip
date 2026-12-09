@@ -167,3 +167,53 @@
   margin-top: 28px;
   padding: 0 28px;
 }
+
+/* Report rows are buttons now: look like the old rows, but show they're clickable. */
+.home-report-list > li {
+  list-style: none;
+}
+
+.home-report-button {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 8px;
+  transition: background-color 150ms ease;
+}
+
+.home-report-button:hover {
+  background: #eef3ea;
+}
+
+.home-report-button:focus-visible {
+  outline: 2px solid #365747;
+  outline-offset: 2px;
+}
+
+/* ← Previous · Page x of y · Next → */
+.home-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16px;
+}
+
+.home-pagination button:disabled {
+  opacity: .4;
+  cursor: default;
+}
+
+.home-main .primary-button {
+  min-height: 54px;
+  padding: 0 28px;
+  background: #365747;
+  color: #fff;
+}
+
+.home-main .primary-button:enabled:hover {
+  background: #244235;
+}

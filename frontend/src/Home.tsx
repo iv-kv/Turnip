@@ -3,6 +3,7 @@ import { getDeviations, getProjects, type Deviation, type Project, type User } f
 import ImageFlow from './ImageFlow'
 import VoiceNoteStep, { type VoiceNoteDraft } from './report/VoiceNoteStep'
 import VoiceTranscriptStep, { type VoiceTranscriptResult } from './report/VoiceTranscriptStep'
+import ReportDetail from './report/ReportDetail'
 import { useToast } from './toast/toastContext'
 import './Workspace.css'
 import './Home.css'
@@ -19,12 +20,23 @@ type ReportsState =
   | { kind: 'error' }
   | { kind: 'loaded'; deviations: Deviation[]; projects: Project[] }
 
-type View = 'home' | 'location' | 'new' | 'image' | 'voice' | 'voice-transcript' | 'profile'
+type View =
+  | 'home'
+  | 'location'
+  | 'new'
+  | 'image'
+  | 'voice'
+  | 'voice-transcript'
+  | 'profile'
+  | 'reports'
+  | 'report'
 
 /** Voice note 2 text, kept together with the recording it belongs to. */
 type SavedTranscript = VoiceTranscriptResult & { recording: Blob }
 
-const recentLimit = 5
+// The home page shows the newest reports; "See all" opens the full list, page by page.
+const recentLimit = 3
+const pageSize = 10
 
 // Shown on the profile until users get real company and discipline fields.
 const exampleCompany = 'Turnip Demo AS'
@@ -34,7 +46,13 @@ const exampleDiscipline = 'RIB · Structural engineering'
 export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
   const [view, setView] = useState<View>('home')
   const [reports, setReports] = useState<ReportsState>({ kind: 'loading' })
-  const [showAll, setShowAll] = useState(false)
+  // Full list of reports: which page is shown (0 = first).
+  const [page, setPage] = useState(0)
+  // The report opened from a list, and where its Back button returns to.
+  const [openReportId, setOpenReportId] = useState<Deviation['id'] | null>(null)
+  // TEMPORARY: solutions saved on the report page, until the backend can store them.
+  const [savedSolutions, setSavedSolutions] = useState<Record<number, string>>({})
+  const [reportBackTo, setReportBackTo] = useState<'home' | 'reports'>('home')
   const headingRef = useRef<HTMLHeadingElement>(null)
   const hasOpened = useRef(false)
   const toast = useToast()
@@ -76,12 +94,68 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
   useEffect(() => {
     if (hasOpened.current) headingRef.current?.focus()
     hasOpened.current = true
-  }, [view])
+  }, [view, page])
 
   const firstName = user.name.trim().split(/\s+/)[0]
   const initial = user.name.trim().charAt(0).toUpperCase()
   const all = reports.kind === 'loaded' ? reports.deviations : []
-  const visible = showAll ? all : all.slice(0, recentLimit)
+  const recent = all.slice(0, recentLimit)
+  const pageCount = Math.max(1, Math.ceil(all.length / pageSize))
+  const pageReports = all.slice(page * pageSize, (page + 1) * pageSize)
+
+  /** The report with a solution saved in this session, if there is one. */
+  function withSavedSolution(report: Deviation): Deviation {
+    const solution = savedSolutions[report.id]
+    return solution ? { ...report, solution } : report
+  }
+
+  const foundReport = all.find((report) => report.id === openReportId)
+  const openReport = foundReport ? withSavedSolution(foundReport) : undefined
+
+  function projectName(report: Deviation) {
+    return reports.kind === 'loaded'
+      ? reports.projects.find((item) => item.id === report.project_id)?.name
+      : undefined
+  }
+
+  function openAllReports() {
+    setPage(0)
+    setView('reports')
+  }
+
+  function openReportDetail(id: Deviation['id']) {
+    setReportBackTo(view === 'reports' ? 'reports' : 'home')
+    setOpenReportId(id)
+    setView('report')
+  }
+
+  /** One clickable report row; used on the home page and in the full list. */
+  function renderReportRow(report: Deviation) {
+    const project = projectName(report)
+
+    return (
+      <li key={report.id}>
+        <button
+          className="home-report home-report-button"
+          type="button"
+          onClick={() => openReportDetail(report.id)}
+        >
+          <span className="home-report-copy">
+            <strong>{report.title}</strong>
+            <span>
+              {project && `${project} · `}
+              <time dateTime={report.created_at}>
+                {new Date(report.created_at).toLocaleDateString()}
+              </time>
+            </span>
+          </span>
+          <span className="solution-status" data-status="sent">
+            {withSavedSolution(report).solution ? 'Solution added' : 'Submitted'}
+          </span>
+        </button>
+      </li>
+    )
+  }
 
   return (
     <div className="workspace">
@@ -251,6 +325,66 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
         />
       ) : view === 'image' ? (
         <ImageFlow onExit={() => setView('new')} />
+      ) : view === 'reports' ? (
+        <main className="workspace-main home-main" aria-labelledby="reports-title">
+          <button className="text-button login-back" type="button" onClick={() => setView('home')}>
+            <span aria-hidden="true">←</span> Back to home
+          </button>
+          <h1 id="reports-title" ref={headingRef} tabIndex={-1}>
+            My submitted reports
+          </h1>
+          <p className="workspace-intro">
+            {all.length} {all.length === 1 ? 'report' : 'reports'}
+          </p>
+
+          <section className="workspace-reports home-reports" aria-label="All reports">
+            {pageReports.length > 0 ? (
+              <ul className="home-report-list">{pageReports.map(renderReportRow)}</ul>
+            ) : (
+              <p className="workspace-report-empty" role="status">
+                No reports yet.
+              </p>
+            )}
+          </section>
+
+          {pageCount > 1 && (
+            <nav className="home-pagination" aria-label="Report pages">
+              <button
+                className="text-button"
+                type="button"
+                disabled={page === 0}
+                onClick={() => setPage((current) => current - 1)}
+              >
+                <span aria-hidden="true">←</span> Previous
+              </button>
+              <span aria-live="polite">
+                Page {page + 1} of {pageCount}
+              </span>
+              <button
+                className="text-button"
+                type="button"
+                disabled={page >= pageCount - 1}
+                onClick={() => setPage((current) => current + 1)}
+              >
+                Next <span aria-hidden="true">→</span>
+              </button>
+            </nav>
+          )}
+        </main>
+      ) : view === 'report' && openReport ? (
+        <ReportDetail
+          report={openReport}
+          projectName={projectName(openReport)}
+          backLabel={reportBackTo === 'reports' ? 'Back to all reports' : 'Back to home'}
+          onBack={() => setView(reportBackTo)}
+          // TEMPORARY: kept in memory. Replace with an API call (e.g. PATCH /api/deviations/:id)
+          // once the backend can store solutions.
+          onSaveSolution={(solution) => {
+            setSavedSolutions((current) => ({ ...current, [openReport.id]: solution }))
+            toast.show('Solution saved', 'success')
+          }}
+          headingRef={headingRef}
+        />
       ) : (
         <main className="workspace-main home-main" aria-labelledby="home-title">
           <h1 id="home-title" ref={headingRef} tabIndex={-1}>
@@ -276,14 +410,8 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
               <div className="solutions-heading">
                 <h2 id="home-reports-title">My submitted reports</h2>
                 {all.length > recentLimit && (
-                  <button
-                    className="text-button"
-                    type="button"
-                    aria-expanded={showAll}
-                    aria-controls="home-reports-list"
-                    onClick={() => setShowAll((open) => !open)}
-                  >
-                    {showAll ? 'Show less' : `See all (${all.length})`}
+                  <button className="text-button" type="button" onClick={openAllReports}>
+                    See all ({all.length})
                   </button>
                 )}
               </div>
@@ -304,32 +432,8 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
                 </p>
               )}
 
-              {visible.length > 0 && (
-                <ul id="home-reports-list" className="home-report-list">
-                  {visible.map((report) => {
-                    const project =
-                      reports.kind === 'loaded'
-                        ? reports.projects.find((item) => item.id === report.project_id)
-                        : undefined
-
-                    return (
-                      <li key={report.id} className="home-report">
-                        <span className="home-report-copy">
-                          <strong>{report.title}</strong>
-                          <span>
-                            {project && `${project.name} · `}
-                            <time dateTime={report.created_at}>
-                              {new Date(report.created_at).toLocaleDateString()}
-                            </time>
-                          </span>
-                        </span>
-                        <span className="solution-status" data-status="sent">
-                          Submitted
-                        </span>
-                      </li>
-                    )
-                  })}
-                </ul>
+              {recent.length > 0 && (
+                <ul className="home-report-list">{recent.map(renderReportRow)}</ul>
               )}
             </section>
           </div>

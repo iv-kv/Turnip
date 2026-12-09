@@ -1,0 +1,178 @@
+/* One submitted report (opened from "My submitted reports"). */
+
+.report-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.report-detail-head h1 {
+  margin: 0;
+}
+
+.report-detail-head h1:focus {
+  outline: none;
+}
+
+.report-detail-section {
+  display: grid;
+  gap: 12px;
+  margin-top: 24px;
+  padding: 20px 24px;
+  border: 1px solid #cbd6c9;
+  border-radius: 12px;
+  background: #fbf9f5;
+}
+
+.report-detail-section h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.report-detail-fields {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 24px;
+  margin: 0;
+}
+
+.report-detail-fields dt {
+  color: #4e5b53;
+}
+
+.report-detail-fields dd {
+  margin: 0;
+  color: #1e2822;
+  white-space: pre-line; /* keep line breaks from descriptions and notes */
+}
+
+.report-detail-fields a {
+  color: #365747;
+}
+
+.report-detail-empty {
+  margin: 0;
+  color: #4e5b53;
+}
+
+.report-detail-photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.report-detail-photos img {
+  display: block;
+  max-width: 100%;
+  max-height: 320px;
+  border: 1px solid #cbd6c9;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.report-detail-section audio {
+  width: 100%;
+  max-width: 480px;
+}
+
+.report-detail .primary-button {
+  justify-self: start;
+  min-height: 54px;
+  padding: 0 28px;
+  background: #365747;
+  color: #fff;
+}
+
+.report-detail .primary-button:enabled:hover {
+  background: #244235;
+}
+
+/* Adding a solution: same cards as the suggestions elsewhere in Turnip. */
+.report-solution-form {
+  display: grid;
+  gap: 16px;
+}
+
+.report-solution-options {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.report-solution-options legend {
+  margin-bottom: 4px;
+  padding: 0;
+  font-weight: 600;
+}
+
+.report-solution-option {
+  position: relative;
+  cursor: pointer;
+}
+
+/* The real radio button stays (keyboard, screen readers) but is hidden visually. */
+.report-solution-option input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.report-solution-copy {
+  display: grid;
+  gap: 2px;
+  padding: 14px 16px;
+  border: 1px solid #cbd6c9;
+  border-radius: 12px;
+  background: #fff;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.report-solution-copy span {
+  color: #4e5b53;
+  font-size: .9rem;
+}
+
+.report-solution-option:hover .report-solution-copy {
+  border-color: #365747;
+}
+
+.report-solution-option input:checked + .report-solution-copy {
+  border: 2px solid #365747;
+  background: #eef3ea;
+  padding: 13px 15px; /* 1px less, so the card doesn't grow with the thicker border */
+}
+
+.report-solution-option input:focus-visible + .report-solution-copy {
+  outline: 2px solid #365747;
+  outline-offset: 3px;
+}
+
+.report-solution-form .login-field textarea {
+  font: inherit;
+  color: #1e2822;
+  resize: vertical;
+  padding: 0.75rem 1rem;
+}
+
+.report-solution-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+@media (max-width: 560px) {
+  .report-detail-fields {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .report-detail-fields dd {
+    margin-bottom: 10px;
+  }
+}
