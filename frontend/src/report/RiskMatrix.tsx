@@ -1,40 +1,41 @@
-// The 3×3 risk matrix, shared by both details steps (DetailsStep and GeneralDetailsStep).
-// Styles: .risk-matrix classes in ImageFlow.css.
+import { riskLevels, type RiskLevel } from './options'
 
-const levels = ['Low', 'Medium', 'High']
-
-/** Score 0–4 from the two levels: low = green, middle = yellow, high = red. */
-function riskColour(probability: string, consequence: string) {
-  const score = levels.indexOf(probability) + levels.indexOf(consequence)
-  return score <= 1 ? 'low' : score === 2 ? 'medium' : 'high'
+/** Score 2–6 from the two levels: low = green, middle = yellow, high = red. */
+function riskColour(probability: RiskLevel, consequence: RiskLevel) {
+  const score = probability + consequence
+  return score <= 3 ? 'low' : score === 4 ? 'medium' : 'high'
 }
 
 type RiskMatrixProps = {
-  probability: string
-  consequence: string
-  onChoose: (probability: string, consequence: string) => void
+  probability: RiskLevel | null
+  consequence: RiskLevel | null
+  onChoose: (probability: RiskLevel, consequence: RiskLevel) => void
 }
 
-/** 3×3 risk matrix: one click sets probability (rows) and consequence (columns). */
+/**
+ * 3×3 risk matrix: one click sets probability (rows) and consequence (columns).
+ * Shared by the design details form and the general details form.
+ * The styles are in ImageFlow.css (risk-matrix classes).
+ */
 export default function RiskMatrix({ probability, consequence, onChoose }: RiskMatrixProps) {
-  const rows = [...levels].reverse() // High at the top, like a normal risk matrix
+  const rows = [...riskLevels].reverse() // High at the top, like a normal risk matrix
 
   return (
     <div className="risk-matrix">
-      {rows.map((rowLevel) => (
-        <div className="risk-matrix-row" key={rowLevel}>
-          <span className="risk-matrix-label">{rowLevel}</span>
-          {levels.map((colLevel) => {
-            const selected = probability === rowLevel && consequence === colLevel
+      {rows.map((row) => (
+        <div className="risk-matrix-row" key={row.value}>
+          <span className="risk-matrix-label">{row.label}</span>
+          {riskLevels.map((col) => {
+            const selected = probability === row.value && consequence === col.value
             return (
               <button
-                key={colLevel}
+                key={col.value}
                 type="button"
                 className="risk-matrix-cell"
-                data-risk={riskColour(rowLevel, colLevel)}
+                data-risk={riskColour(row.value, col.value)}
                 aria-pressed={selected}
-                aria-label={`Probability ${rowLevel}, consequence ${colLevel}`}
-                onClick={() => onChoose(rowLevel, colLevel)}
+                aria-label={`Probability ${row.label}, consequence ${col.label}`}
+                onClick={() => onChoose(row.value, col.value)}
               />
             )
           })}
@@ -43,9 +44,9 @@ export default function RiskMatrix({ probability, consequence, onChoose }: RiskM
 
       <div className="risk-matrix-row">
         <span className="risk-matrix-label" />
-        {levels.map((colLevel) => (
-          <span className="risk-matrix-label risk-matrix-col" key={colLevel}>
-            {colLevel}
+        {riskLevels.map((col) => (
+          <span className="risk-matrix-label risk-matrix-col" key={col.value}>
+            {col.label}
           </span>
         ))}
       </div>

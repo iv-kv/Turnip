@@ -1,70 +1,40 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import CaseHeader from './CaseHeader'
+import { useState, type FormEvent } from 'react'
 import RiskMatrix from './RiskMatrix'
-import {
-  countFilledGeneralDetails,
-  emptyGeneralDetails,
-  type GeneralDetails,
-} from './details'
-// The styles are still in ImageFlow.css (image-flow-* and risk-matrix classes), like DetailsStep.
+import { describeRisk } from './options'
+import type { GeneralDetails } from './details'
 import '../ImageFlow.css'
+
+type GeneralDetailsFormProps = {
+  value: GeneralDetails
+  onChange: (details: GeneralDetails) => void
+  /** Called when everything required is filled in. */
+  onNext: () => void
+}
 
 /**
  * "Add details" for every category except design deviations (process / communication,
- * commercial, IT / tools, HSE / conduct). Built like DetailsStep, so the voice flow can use
- * it too. The fields are a first version, to be reviewed with the team:
- * severity (risk matrix), who or what is involved, and an optional note.
+ * commercial, IT / tools, HSE / conduct). Built like CaseDetailsForm, so the voice flow can
+ * use it too. The fields are a first version, to be reviewed with the team:
+ * who or what is involved, severity (risk matrix) and an optional note.
  */
-
-type GeneralDetailsStepProps = {
-  /** Fills the form again, for example when the user comes back from the next step. */
-  initialDetails?: GeneralDetails | null
-  /** Percentage for the progress ring, given how many required fields are filled in.
-   * Each flow counts its own fields and steps, so the flow supplies this. */
-  progress: (filledDetailFields: number) => number
-  /** Gets the current values, so they can be shown again if the user comes back. */
-  onBack: (current: GeneralDetails) => void
-  onNext: (details: GeneralDetails) => void
-}
-
-export default function GeneralDetailsStep({
-  initialDetails,
-  progress,
-  onBack,
-  onNext,
-}: GeneralDetailsStepProps) {
-  const [details, setDetails] = useState<GeneralDetails>(initialDetails ?? emptyGeneralDetails)
+export default function GeneralDetailsForm({ value, onChange, onNext }: GeneralDetailsFormProps) {
   const [riskError, setRiskError] = useState('')
-  const headingRef = useRef<HTMLHeadingElement>(null)
-
-  // Move focus to the heading when the step opens, so screen readers announce it.
-  useEffect(() => {
-    headingRef.current?.focus()
-  }, [])
 
   function update(change: Partial<GeneralDetails>) {
-    setDetails((current) => ({ ...current, ...change }))
+    onChange({ ...value, ...change })
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!details.probability || !details.consequence) {
+    if (!value.probability || !value.consequence) {
       setRiskError('Choose a square in the risk matrix.')
       return
     }
-    onNext(details)
+    onNext()
   }
 
   return (
-    <main className="workspace-main image-flow" aria-labelledby="general-details-title">
-      <CaseHeader
-        onBack={() => onBack(details)}
-        percent={progress(countFilledGeneralDetails(details))}
-      />
-
-      <h1 id="general-details-title" ref={headingRef} tabIndex={-1}>
-        Add details
-      </h1>
+    <>
       <p className="workspace-intro">Tell us who or what is involved and how serious it is.</p>
 
       <form className="image-flow-form" onSubmit={handleSubmit}>
@@ -75,7 +45,7 @@ export default function GeneralDetailsStep({
             type="text"
             maxLength={200}
             placeholder="e.g. a supplier invoice, a software licence, a subcontractor"
-            value={details.involved}
+            value={value.involved}
             onChange={(event) => update({ involved: event.target.value })}
           />
         </div>
@@ -90,8 +60,8 @@ export default function GeneralDetailsStep({
           </p>
 
           <RiskMatrix
-            probability={details.probability}
-            consequence={details.consequence}
+            probability={value.probability}
+            consequence={value.consequence}
             onChoose={(probability, consequence) => {
               update({ probability, consequence })
               setRiskError('')
@@ -100,9 +70,9 @@ export default function GeneralDetailsStep({
 
           <p className="image-flow-hint">↑ Probability · Consequence →</p>
 
-          {details.probability && details.consequence && (
+          {value.probability && value.consequence && (
             <p className="image-flow-risk-chosen" role="status">
-              Selected: Probability {details.probability} × Consequence {details.consequence}
+              Selected: {describeRisk(value.probability, value.consequence)}
             </p>
           )}
           {riskError && (
@@ -117,7 +87,8 @@ export default function GeneralDetailsStep({
           <textarea
             id="general-details-note"
             rows={3}
-            value={details.note}
+            maxLength={2000}
+            value={value.note}
             onChange={(event) => update({ note: event.target.value })}
           />
         </div>
@@ -126,6 +97,6 @@ export default function GeneralDetailsStep({
           Next
         </button>
       </form>
-    </main>
+    </>
   )
 }

@@ -1,8 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import { getDeviations, getProjects, type Deviation, type Project, type User } from './api'
+import {
+  getDeviations,
+  getProjects,
+  type CaseStatus,
+  type Deviation,
+  type Project,
+  type User,
+} from './api'
 import ImageFlow from './ImageFlow'
-import VoiceNoteStep, { type VoiceNoteDraft } from './report/VoiceNoteStep'
-import VoiceTranscriptStep, { type VoiceTranscriptResult } from './report/VoiceTranscriptStep'
+import VoiceFlow from './report/VoiceFlow'
+import ReportDetail from './report/ReportDetail'
 import { useToast } from './toast/toastContext'
 import './Workspace.css'
 import './Home.css'
@@ -17,14 +24,33 @@ type HomeProps = {
 type ReportsState =
   | { kind: 'loading' }
   | { kind: 'error' }
-  | { kind: 'loaded'; deviations: Deviation[]; projects: Project[] }
+  | { kind: 'loaded'; deviations: Deviation[]; assigned: Deviation[]; projects: Project[] }
 
-type View = 'home' | 'location' | 'new' | 'image' | 'voice' | 'voice-transcript' | 'profile'
+type View =
+  | 'home'
+  | 'location'
+  | 'new'
+  | 'image'
+  | 'voice'
+  | 'profile'
+  | 'reports'
+  | 'report'
 
-/** Voice note 2 text, kept together with the recording it belongs to. */
-type SavedTranscript = VoiceTranscriptResult & { recording: Blob }
+// The home page shows the newest reports; "See all" opens the full list, page by page.
+const recentLimit = 3
+const pageSize = 10
 
-const recentLimit = 5
+// Status chip text, and which colour of the existing chips it uses.
+const statusChips: Record<CaseStatus, { label: string; tone: string }> = {
+  unresolved: { label: 'Unresolved', tone: 'sent' },
+  assigned: { label: 'Assigned', tone: 'seen' },
+  fixed: { label: 'Fixed', tone: 'handled' },
+  closed: { label: 'Closed', tone: 'handled' },
+}
+
+function newestFirst(deviations: Deviation[]) {
+  return [...deviations].sort((a, b) => b.created_at.localeCompare(a.created_at))
+}
 
 // Shown on the profile until users get real company and discipline fields.
 const exampleCompany = 'Turnip Demo AS'
@@ -34,54 +60,85 @@ const exampleDiscipline = 'RIB · Structural engineering'
 export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
   const [view, setView] = useState<View>('home')
   const [reports, setReports] = useState<ReportsState>({ kind: 'loading' })
-  const [showAll, setShowAll] = useState(false)
+  // Full list of reports: which page is shown (0 = first).
+  const [page, setPage] = useState(0)
+  // The report opened from a list, and where its Back button returns to.
+  const [openReportId, setOpenReportId] = useState<Deviation['id'] | null>(null)
+  const [reportBackTo, setReportBackTo] = useState<'home' | 'reports'>('home')
+  // TEMPORARY: solutions saved on the report page, until the backend can store them.
+  const [savedSolutions, setSavedSolutions] = useState<Record<number, string>>({})
   const headingRef = useRef<HTMLHeadingElement>(null)
   const hasOpened = useRef(false)
   const toast = useToast()
-  // The voice report in progress, so Back keeps what the user already entered.
-  const [voiceDraft, setVoiceDraft] = useState<VoiceNoteDraft | null>(null)
-  const [savedTranscript, setSavedTranscript] = useState<SavedTranscript | null>(null)
 
-  function startVoiceReport() {
-    setVoiceDraft(null)
-    setSavedTranscript(null)
-    setView('voice')
-  }
+  const isHome = view === 'home'
 
-  function leaveVoiceReport() {
-    setVoiceDraft(null)
-    setSavedTranscript(null)
-    setView('new')
-  }
-
+  // Load the lists on the home screen, and again when coming back to it (e.g. after
+  // a new report). The old lists stay visible while the new ones load.
   useEffect(() => {
+    if (!isHome) return
     let ignore = false
 
-    Promise.all([getDeviations({ reporterId: user.id }), getProjects()])
-      .then(([deviations, projects]) => {
+    Promise.all([
+      getDeviations({ reporterId: user.id }),
+      getDeviations({ caseOfficerId: user.id }),
+      getProjects(),
+    ])
+      .then(([deviations, assigned, projects]) => {
         if (ignore) return
-        const newestFirst = [...deviations].sort((a, b) =>
-          b.created_at.localeCompare(a.created_at),
-        )
-        setReports({ kind: 'loaded', deviations: newestFirst, projects })
+        setReports({
+          kind: 'loaded',
+          deviations: newestFirst(deviations),
+          assigned: newestFirst(assigned),
+          projects,
+        })
       })
       .catch(() => !ignore && setReports({ kind: 'error' }))
 
     return () => {
       ignore = true
     }
-  }, [user.id])
+  }, [user.id, isHome])
 
   // Move focus to the new heading when switching screens, not on first load.
   useEffect(() => {
     if (hasOpened.current) headingRef.current?.focus()
     hasOpened.current = true
-  }, [view])
+  }, [view, page])
 
   const firstName = user.name.trim().split(/\s+/)[0]
   const initial = user.name.trim().charAt(0).toUpperCase()
   const all = reports.kind === 'loaded' ? reports.deviations : []
-  const visible = showAll ? all : all.slice(0, recentLimit)
+  const assigned = reports.kind === 'loaded' ? reports.assigned : []
+  const projects = reports.kind === 'loaded' ? reports.projects : []
+  const recent = all.slice(0, recentLimit)
+  const pageCount = Math.max(1, Math.ceil(all.length / pageSize))
+  const pageReports = all.slice(page * pageSize, (page + 1) * pageSize)
+
+  /** The report with a solution saved in this session, if there is one. */
+  function withSavedSolution(report: Deviation): Deviation {
+    const solution = savedSolutions[report.id]
+    return solution ? { ...report, solution } : report
+  }
+
+  // A report can be opened from "My submitted reports" or from "Assigned to me".
+  const foundReport = [...all, ...assigned].find((report) => report.id === openReportId)
+  const openReport = foundReport ? withSavedSolution(foundReport) : undefined
+
+  function projectName(report: Deviation) {
+    return projects.find((item) => item.id === report.project_id)?.name
+  }
+
+  function openAllReports() {
+    setPage(0)
+    setView('reports')
+  }
+
+  function openReportDetail(id: Deviation['id']) {
+    setReportBackTo(view === 'reports' ? 'reports' : 'home')
+    setOpenReportId(id)
+    setView('report')
+  }
 
   return (
     <div className="workspace">
@@ -206,7 +263,7 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
             <button
               className="workspace-card workspace-card-primary image-card image-card-start"
               type="button"
-              onClick={startVoiceReport}
+              onClick={() => setView('voice')}
             >
               <span className="workspace-card-copy">
                 <strong>Voice note</strong>
@@ -228,29 +285,75 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
           </div>
         </main>
       ) : view === 'voice' ? (
-        <VoiceNoteStep
-          initialDraft={voiceDraft}
-          onBack={leaveVoiceReport}
-          onNext={(draft) => {
-            setVoiceDraft(draft)
-            // A new recording needs a new transcript.
-            if (savedTranscript?.recording !== draft.recording) setSavedTranscript(null)
-            setView('voice-transcript')
-          }}
-        />
-      ) : view === 'voice-transcript' && voiceDraft ? (
-        <VoiceTranscriptStep
-          draft={voiceDraft}
-          saved={savedTranscript}
-          onBack={(current) => {
-            setSavedTranscript({ ...current, recording: voiceDraft.recording })
-            setView('voice')
-          }}
-          // Placeholder until saving to the backend is connected.
-          onNext={() => toast.show('Transcript saved, details come next', 'success')}
-        />
+        <VoiceFlow onExit={() => setView('new')} onFinish={() => setView('home')} />
       ) : view === 'image' ? (
-        <ImageFlow onExit={() => setView('new')} />
+        <ImageFlow onExit={() => setView('new')} onFinish={() => setView('home')} />
+      ) : view === 'reports' ? (
+        <main className="workspace-main home-main" aria-labelledby="reports-title">
+          <button className="text-button login-back" type="button" onClick={() => setView('home')}>
+            <span aria-hidden="true">←</span> Back to home
+          </button>
+          <h1 id="reports-title" ref={headingRef} tabIndex={-1}>
+            My submitted reports
+          </h1>
+          <p className="workspace-intro">
+            {all.length} {all.length === 1 ? 'report' : 'reports'}
+          </p>
+
+          <section className="workspace-reports home-reports" aria-label="All reports">
+            {pageReports.length > 0 ? (
+              <ReportList
+                id="all-reports-list"
+                reports={pageReports}
+                projects={projects}
+                onOpen={openReportDetail}
+              />
+            ) : (
+              <p className="workspace-report-empty" role="status">
+                No reports yet.
+              </p>
+            )}
+          </section>
+
+          {pageCount > 1 && (
+            <nav className="home-pagination" aria-label="Report pages">
+              <button
+                className="text-button"
+                type="button"
+                disabled={page === 0}
+                onClick={() => setPage((current) => current - 1)}
+              >
+                <span aria-hidden="true">←</span> Previous
+              </button>
+              <span aria-live="polite">
+                Page {page + 1} of {pageCount}
+              </span>
+              <button
+                className="text-button"
+                type="button"
+                disabled={page >= pageCount - 1}
+                onClick={() => setPage((current) => current + 1)}
+              >
+                Next <span aria-hidden="true">→</span>
+              </button>
+            </nav>
+          )}
+        </main>
+      ) : view === 'report' && openReport ? (
+        <ReportDetail
+          report={openReport}
+          projectName={projectName(openReport)}
+          statusChip={statusChips[openReport.status]}
+          backLabel={reportBackTo === 'reports' ? 'Back to all reports' : 'Back to home'}
+          onBack={() => setView(reportBackTo)}
+          // TEMPORARY: kept in memory. Replace with an API call (e.g. PATCH /api/deviations/:id)
+          // once the backend can store solutions.
+          onSaveSolution={(solution) => {
+            setSavedSolutions((current) => ({ ...current, [openReport.id]: solution }))
+            toast.show('Solution saved', 'success')
+          }}
+          headingRef={headingRef}
+        />
       ) : (
         <main className="workspace-main home-main" aria-labelledby="home-title">
           <h1 id="home-title" ref={headingRef} tabIndex={-1}>
@@ -272,66 +375,58 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
               <span aria-hidden="true">→</span>
             </button>
 
-            <section className="workspace-reports home-reports" aria-labelledby="home-reports-title">
-              <div className="solutions-heading">
-                <h2 id="home-reports-title">My submitted reports</h2>
-                {all.length > recentLimit && (
-                  <button
-                    className="text-button"
-                    type="button"
-                    aria-expanded={showAll}
-                    aria-controls="home-reports-list"
-                    onClick={() => setShowAll((open) => !open)}
-                  >
-                    {showAll ? 'Show less' : `See all (${all.length})`}
-                  </button>
+            <div className="home-lists">
+              <section className="workspace-reports home-reports" aria-labelledby="home-reports-title">
+                <div className="solutions-heading">
+                  <h2 id="home-reports-title">My submitted reports</h2>
+                  {all.length > recentLimit && (
+                    <button className="text-button" type="button" onClick={openAllReports}>
+                      See all ({all.length})
+                    </button>
+                  )}
+                </div>
+
+                {reports.kind === 'loading' && (
+                  <p className="workspace-report-empty" role="status">
+                    Loading your reports…
+                  </p>
                 )}
-              </div>
+                {reports.kind === 'error' && (
+                  <p className="workspace-report-empty" role="alert">
+                    Could not load your reports.
+                  </p>
+                )}
+                {reports.kind === 'loaded' && all.length === 0 && (
+                  <p className="workspace-report-empty" role="status">
+                    No reports yet. Your first one starts with "New deviation".
+                  </p>
+                )}
+                <ReportList
+                  id="home-reports-list"
+                  reports={recent}
+                  projects={projects}
+                  onOpen={openReportDetail}
+                />
+              </section>
 
-              {reports.kind === 'loading' && (
-                <p className="workspace-report-empty" role="status">
-                  Loading your reports…
-                </p>
+              {/* Cases a colleague (or you) made you case officer for: you follow them up. */}
+              {assigned.length > 0 && (
+                <section
+                  className="workspace-reports home-reports"
+                  aria-labelledby="home-assigned-title"
+                >
+                  <div className="solutions-heading">
+                    <h2 id="home-assigned-title">Assigned to me</h2>
+                  </div>
+                  <ReportList
+                    id="home-assigned-list"
+                    reports={assigned}
+                    projects={projects}
+                    onOpen={openReportDetail}
+                  />
+                </section>
               )}
-              {reports.kind === 'error' && (
-                <p className="workspace-report-empty" role="alert">
-                  Could not load your reports.
-                </p>
-              )}
-              {reports.kind === 'loaded' && all.length === 0 && (
-                <p className="workspace-report-empty" role="status">
-                  No reports yet. Your first one starts with "New deviation".
-                </p>
-              )}
-
-              {visible.length > 0 && (
-                <ul id="home-reports-list" className="home-report-list">
-                  {visible.map((report) => {
-                    const project =
-                      reports.kind === 'loaded'
-                        ? reports.projects.find((item) => item.id === report.project_id)
-                        : undefined
-
-                    return (
-                      <li key={report.id} className="home-report">
-                        <span className="home-report-copy">
-                          <strong>{report.title}</strong>
-                          <span>
-                            {project && `${project.name} · `}
-                            <time dateTime={report.created_at}>
-                              {new Date(report.created_at).toLocaleDateString()}
-                            </time>
-                          </span>
-                        </span>
-                        <span className="solution-status" data-status="sent">
-                          Submitted
-                        </span>
-                      </li>
-                    )
-                  })}
-                </ul>
-              )}
-            </section>
+            </div>
           </div>
 
           <p className="home-legacy">
@@ -343,5 +438,56 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
         </main>
       )}
     </div>
+  )
+}
+
+type ReportListProps = {
+  id: string
+  reports: Deviation[]
+  projects: Project[]
+  /** Opens one report's detail page. */
+  onOpen: (id: Deviation['id']) => void
+}
+
+/**
+ * Clickable cases with case number, project, date and status.
+ * Legacy reports have no case number.
+ */
+function ReportList({ id, reports, projects, onOpen }: ReportListProps) {
+  if (reports.length === 0) return null
+
+  return (
+    <ul id={id} className="home-report-list">
+      {reports.map((report) => {
+        const project = projects.find((item) => item.id === report.project_id)
+        const chip = statusChips[report.status]
+
+        return (
+          <li key={report.id}>
+            <button
+              className="home-report home-report-button"
+              type="button"
+              onClick={() => onOpen(report.id)}
+            >
+              <span className="home-report-copy">
+                <strong>{report.title}</strong>
+                <span>
+                  {report.case_number && `${report.case_number} · `}
+                  {project && `${project.name} · `}
+                  <time dateTime={report.created_at}>
+                    {new Date(report.created_at).toLocaleDateString()}
+                  </time>
+                </span>
+              </span>
+              {chip && (
+                <span className="solution-status" data-status={chip.tone}>
+                  {chip.label}
+                </span>
+              )}
+            </button>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
