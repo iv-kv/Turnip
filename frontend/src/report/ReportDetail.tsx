@@ -64,7 +64,8 @@ export default function ReportDetail({
       ? describeRisk(report.probability, report.consequence)
       : null
 
-  // Main cause from the closed list, plus the reporter's own words if they added any.
+  // New cases: the root cause in words (cause_note). Older cases may also have a main
+  // cause from the closed list, shown before it.
   const rootCause = [
     report.cause_category && labelOf(causeOptions, report.cause_category),
     report.cause_note,

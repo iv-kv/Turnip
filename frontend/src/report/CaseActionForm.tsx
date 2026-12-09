@@ -3,12 +3,8 @@ import { usePeople } from './data'
 import {
   actionStatusOptions,
   causeAnswers,
-  causeOptions,
-  labelOf,
-  placeholderCause,
   type ActionStatus,
   type CaseAction,
-  type CauseCategory,
   type FollowUpAction,
 } from './options'
 import '../ImageFlow.css'
@@ -24,8 +20,9 @@ type CaseActionFormProps = {
 }
 
 /**
- * Step "Cause and action", shared by the image and voice flow: the root cause,
- * the case officer and follow-up actions. The solution is added later, on the report page.
+ * Step "Review and send", shared by the image and voice flow: the root cause (optional,
+ * suggested and editable like the title), the case officer and follow-up actions.
+ * The solution is added later, on the report page.
  */
 export default function CaseActionForm({
   value,
@@ -79,75 +76,51 @@ export default function CaseActionForm({
   return (
     <>
       <p className="workspace-intro">
-        Confirm the root cause and choose who will follow up the deviation.
+        Check the root cause and choose who will follow up the deviation.
       </p>
 
       <form className="image-flow-form" onSubmit={handleSubmit}>
-        {/* 1. Root cause: suggested, then confirmed, changed or left open. */}
-        <fieldset className="image-flow-group">
-          <legend>
-            Root cause <span className="image-flow-required" aria-hidden="true">*</span>
-          </legend>
-          <p className="image-flow-suggestion">
-            <span className="image-flow-suggested">Suggested</span>{' '}
-            {labelOf(causeOptions, placeholderCause)}
-          </p>
-          <p className="image-flow-hint">Is this the cause?</p>
+        {/* 1. Root cause (optional): pre-filled with the suggestion, like the title.
+            Free text, because there are too many kinds of errors to pick from a list. */}
+        <div className="login-field">
+          <label htmlFor="case-root-cause">
+            Root cause
+            {value.causeSuggested && <span className="image-flow-suggested">Suggested</span>}
+          </label>
+          <input
+            id="case-root-cause"
+            type="text"
+            maxLength={500}
+            placeholder="What caused the deviation?"
+            value={value.cause}
+            onChange={(event) =>
+              // Edited: it's the user's own cause now, so the question below is no longer needed.
+              update({ cause: event.target.value, causeSuggested: false, causeAnswer: '' })
+            }
+          />
+        </div>
 
-          <div className="image-flow-pills">
-            {causeAnswers.map((answer) => (
-              <label className="image-flow-pill" key={answer.value}>
-                <input
-                  type="radio"
-                  name="case-cause-answer"
-                  value={answer.value}
-                  required
-                  checked={value.causeAnswer === answer.value}
-                  onChange={() => update({ causeAnswer: answer.value })}
-                />
-                <span>{answer.label}</span>
-              </label>
-            ))}
+        {value.causeSuggested && (
+          <div className="image-flow-cause-question">
+            <p className="image-flow-hint" id="case-cause-question">
+              Is this the cause? If you skip this, it is saved as "Not sure yet".
+            </p>
+            <div className="image-flow-pills" role="radiogroup" aria-labelledby="case-cause-question">
+              {causeAnswers.map((answer) => (
+                <label className="image-flow-pill" key={answer.value}>
+                  <input
+                    type="radio"
+                    name="case-cause-answer"
+                    value={answer.value}
+                    checked={value.causeAnswer === answer.value}
+                    onChange={() => update({ causeAnswer: answer.value })}
+                  />
+                  <span>{answer.label}</span>
+                </label>
+              ))}
+            </div>
           </div>
-
-          {value.causeAnswer === 'change' && (
-            <div className="login-field">
-              <label htmlFor="case-cause-category">Main cause</label>
-              <select
-                id="case-cause-category"
-                required
-                value={value.causeCategory}
-                onChange={(event) =>
-                  update({ causeCategory: event.target.value as CauseCategory })
-                }
-              >
-                <option value="" disabled>
-                  Choose main cause
-                </option>
-                {causeOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          {value.causeAnswer === 'change' && value.causeCategory === 'other' && (
-            <div className="login-field">
-              <label htmlFor="case-other-cause">Describe the cause</label>
-              <input
-                id="case-other-cause"
-                type="text"
-                required
-                maxLength={500}
-                placeholder="What caused the deviation?"
-                value={value.otherCause}
-                onChange={(event) => update({ otherCause: event.target.value })}
-              />
-            </div>
-          )}
-        </fieldset>
+        )}
 
         {/* 2. Case officer: who follows the case up. */}
         <div className="login-field">

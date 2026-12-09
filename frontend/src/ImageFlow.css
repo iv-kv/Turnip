@@ -409,16 +409,6 @@
   margin: 0;
 }
 
-/* The suggested root cause, shown before the Yes / Change / Not sure buttons. */
-.image-flow-suggestion {
-  margin: 0;
-  color: #1e2822;
-}
-
-.image-flow-suggestion .image-flow-suggested {
-  margin: 0 6px 0 0;
-}
-
 /* Radio buttons that look like pills. The real radio stays in the page
    (for keyboards and screen readers) but is hidden visually. */
 .image-flow-pills {

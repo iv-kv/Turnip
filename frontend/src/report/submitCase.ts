@@ -6,12 +6,7 @@ import {
   type Deviation,
 } from '../api'
 import type { CaseCategory } from './categories'
-import {
-  placeholderCause,
-  type CaseAction,
-  type CaseDetails,
-  type CauseCategory,
-} from './options'
+import { savedCause, type CaseAction, type CaseDetails } from './options'
 import type { ReportSource } from './sources'
 
 /** A file to attach to the case after it is created. */
@@ -40,17 +35,10 @@ function text(value: string | undefined) {
   return trimmed ? trimmed : undefined
 }
 
-function causeCategory(action: CaseAction): CauseCategory | undefined {
-  if (action.causeAnswer === 'yes') return placeholderCause
-  if (action.causeAnswer === 'change' && action.causeCategory) return action.causeCategory
-  return undefined // "Not sure yet": the cause is not known
-}
-
 /** Turns what the image or voice flow collected into the request for POST /api/deviations. */
 export function toCreateInput(fields: CaseFields): CreateDeviationInput {
   const { details, action } = fields
   const occurredAt = new Date(fields.occurredAt)
-  const cause = causeCategory(action)
   const notes = [...(fields.notes ?? []), details.note].map((note) => note.trim()).filter(Boolean)
 
   return {
@@ -67,8 +55,9 @@ export function toCreateInput(fields: CaseFields): CreateDeviationInput {
     probability: details.probability ?? undefined,
     consequence: details.consequence ?? undefined,
     regulation: text(details.regulation),
-    cause_category: cause,
-    cause_note: cause === 'other' ? text(action.otherCause) : undefined,
+    // The root cause is free text, saved in cause_note. cause_category (the old closed
+    // list) is left empty for new cases.
+    cause_note: savedCause(action),
     case_officer_id: action.caseOfficerId ?? undefined,
     actions: action.actions.map((item) => ({
       description: item.description.trim(),
