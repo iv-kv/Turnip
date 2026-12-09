@@ -44,6 +44,7 @@ export default function VoiceNoteStep({ initialDraft, onBack, onNext }: VoiceNot
     toDateTimeInputValue(initialDraft ? new Date(initialDraft.occurredAt) : new Date()),
   )
   const [recording, setRecording] = useState<Blob | null>(initialDraft?.recording ?? null)
+  const [autoReview, setAutoReview] = useState(false)
   const headingRef = useRef<HTMLHeadingElement>(null)
 
   // Move keyboard and screen reader focus to the heading when the screen opens.
@@ -54,6 +55,18 @@ export default function VoiceNoteStep({ initialDraft, onBack, onNext }: VoiceNot
   const trimmedTitle = title.trim()
   const occurredDate = new Date(occurredAt)
   const hasValidDate = occurredAt !== '' && !Number.isNaN(occurredDate.getTime())
+
+  useEffect(() => {
+    if (!autoReview || !projectId || !source || !trimmedTitle || !hasValidDate || !recording) return
+
+    onNext({
+      projectId,
+      source,
+      title: trimmedTitle,
+      occurredAt: new Date(occurredAt).toISOString(),
+      recording,
+    })
+  }, [autoReview, projectId, source, trimmedTitle, hasValidDate, occurredAt, recording, onNext])
 
   const missing = [
     !projectId && 'a project',
@@ -136,7 +149,19 @@ export default function VoiceNoteStep({ initialDraft, onBack, onNext }: VoiceNot
 
         <section aria-labelledby="voice-note-recording-heading">
           <h2 id="voice-note-recording-heading">Voice note</h2>
-          <VoiceRecorder variant="circle" recording={recording} onRecordingChange={setRecording} />
+          <VoiceRecorder
+            variant="circle"
+            recording={recording}
+            onRecordingChange={(clip, reachedLimit) => {
+              setRecording(clip)
+              setAutoReview(Boolean(clip && reachedLimit))
+            }}
+          />
+          {autoReview && !canContinue && (
+            <p role="status">
+              Recording stopped at 2:00. Fill in the required fields to continue.
+            </p>
+          )}
         </section>
 
         <button

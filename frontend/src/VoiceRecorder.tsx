@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 type VoiceRecorderProps = {
   recording: Blob | null
   variant?: 'default' | 'circle'
-  onRecordingChange: (recording: Blob | null) => void
+  onRecordingChange: (recording: Blob | null, reachedLimit?: boolean) => void
 }
 
 // Plays a recorded Blob. The temporary object URL is set straight on the
@@ -37,6 +37,7 @@ export default function VoiceRecorder({
   const recorderRef = useRef<MediaRecorder | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const activeAttempt = useRef<AbortController | null>(null)
+  const reachedLimit = useRef(false)
 
   useEffect(() => {
     return () => {
@@ -56,6 +57,7 @@ export default function VoiceRecorder({
       return
     }
 
+    reachedLimit.current = false
     const attempt = new AbortController()
     activeAttempt.current = attempt
     setPhase('starting')
@@ -91,7 +93,7 @@ export default function VoiceRecorder({
         const note = new Blob(chunks, { type: recorder.mimeType })
         releaseMicrophone()
         if (note.size > 0) {
-          onRecordingChange(note)
+          onRecordingChange(note, reachedLimit.current)
         } else {
           setError('No audio was captured. Try recording again.')
         }
@@ -122,7 +124,18 @@ export default function VoiceRecorder({
 
     const startedAt = performance.now()
     const timer = window.setInterval(() => {
-      setElapsedSeconds(Math.floor((performance.now() - startedAt) / 1000))
+      const seconds = Math.floor((performance.now() - startedAt) / 1000)
+      setElapsedSeconds(Math.min(seconds, 120))
+
+      if (seconds >= 120) {
+        window.clearInterval(timer)
+        const recorder = recorderRef.current
+        if (recorder?.state === 'recording') {
+          reachedLimit.current = true
+          setPhase('stopping')
+          recorder.stop()
+        }
+      }
     }, 250)
 
     return () => window.clearInterval(timer)
