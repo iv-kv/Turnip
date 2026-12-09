@@ -35,3 +35,33 @@ export function countFilledDetails(details: CaseDetails) {
     Boolean,
   ).length
 }
+
+// ---------------------------------------------------------------------------------------
+// General details: the step for all categories except design deviations
+// (GeneralDetailsStep.tsx). Fields are a first version, to be reviewed with the team.
+
+/** What the general "Add details" step hands over to the next step of a flow. */
+export type GeneralDetails = {
+  /** 'Low', 'Medium' or 'High' ('' until chosen in the risk matrix). */
+  probability: string
+  consequence: string
+  /** Who or what is involved, e.g. "Supplier X invoice" or "Revit licence server". */
+  involved: string
+  note: string
+}
+
+export const emptyGeneralDetails: GeneralDetails = {
+  probability: '',
+  consequence: '',
+  involved: '',
+  note: '',
+}
+
+/** Required fields on the general step, for the progress ring: probability and consequence.
+ * "Who or what is involved" and the note are optional, so they don't count. */
+export const generalDetailFieldCount = 2
+
+/** How many of the required general fields are filled in (0 to generalDetailFieldCount). */
+export function countFilledGeneralDetails(details: GeneralDetails) {
+  return [details.probability, details.consequence].filter(Boolean).length
+}
