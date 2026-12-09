@@ -1,18 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import CaseActionForm from './CaseActionForm'
-import CaseDetailsForm from './CaseDetailsForm'
-import CaseHeader from './CaseHeader'
-import CaseSummary from './CaseSummary'
-import {
-  actionFilled,
-  detailsFilled,
-  emptyCaseAction,
-  emptyCaseDetails,
-  type CaseAction,
-  type CaseDetails,
-} from './options'
-import { voiceOwnFields, voiceProgress } from './progress'
-import { toCreateInput, useCaseSubmit } from './submitCase'
+import { useState } from 'react'
+import { categoryLabel, type CaseCategory } from './categories'
+import { voiceOwnFields } from './progress'
+import { emptyReportDraft, formatOccurredAt, type ReportDraft } from './reportDraft'
+import ReportSteps, { type ReportStep } from './ReportSteps'
 import VoiceNoteStep, { type VoiceNoteDraft } from './VoiceNoteStep'
 import VoiceTranscriptStep, { type VoiceTranscriptResult } from './VoiceTranscriptStep'
 import '../ImageFlow.css'
@@ -24,26 +14,31 @@ type VoiceFlowProps = {
   onFinish: () => void
 }
 
-type Step = 'note' | 'transcript' | 'details' | 'action' | 'done'
+/** The voice flow's own steps, then the steps shared with the image flow. */
+type Step = 'note' | 'transcript' | ReportStep
 
 /** Voice note 2 text, kept together with the recording it belongs to. */
 type SavedTranscript = VoiceTranscriptResult & { recording: Blob }
 
+// How much of a long transcript to show in the review summary.
+const reviewTranscriptLength = 200
+
 /**
- * Logging a case from a voice note: Voice note 1 (project, source, title, time,
- * recording), Voice note 2 (transcript), then the same details and action steps
- * and confirmation as the image flow.
- * "Submit report" saves the case with the edited transcript and optional note.
+ * Logging a case from a voice note. Only the first two steps are the voice flow's own:
+ * Voice note 1 (project, source, title, time, recording) and Voice note 2 (transcript).
+ * Everything after it (details, review and send, confirmation) is the shared ReportSteps,
+ * the same as in the image flow. The category is asked on "Add details", since the voice
+ * steps don't ask for it.
+ * The case is saved with the edited transcript and the optional note, without the audio.
  */
 export default function VoiceFlow({ onExit, onFinish }: VoiceFlowProps) {
   const [step, setStep] = useState<Step>('note')
   // Kept while moving between steps, so Back shows what the user already entered.
   const [draft, setDraft] = useState<VoiceNoteDraft | null>(null)
   const [transcript, setTranscript] = useState<SavedTranscript | null>(null)
-  const [details, setDetails] = useState<CaseDetails>(emptyCaseDetails)
-  const [action, setAction] = useState<CaseAction>(emptyCaseAction)
-  const [caseNumber, setCaseNumber] = useState<string | null>(null)
-  const { submit, isSending, error: submitError } = useCaseSubmit()
+  // Design deviation by default; can be changed on "Add details".
+  const [category, setCategory] = useState<CaseCategory>('design')
+  const [report, setReport] = useState<ReportDraft>(emptyReportDraft)
 
   if (step === 'note' || !draft) {
     return (
@@ -83,89 +78,50 @@ export default function VoiceFlow({ onExit, onFinish }: VoiceFlowProps) {
     )
   }
 
-  if (step === 'details') {
-    return (
-      <SharedStep
-        heading="Add details"
-        percent={voiceProgress(voiceOwnFields + detailsFilled(details), 2)}
-        onBack={() => setStep('transcript')}
-      >
-        <CaseDetailsForm value={details} onChange={setDetails} onNext={() => setStep('action')} />
-      </SharedStep>
-    )
-  }
-
-  const filled = voiceOwnFields + detailsFilled(details) + actionFilled(action)
-
-  async function submitCase() {
-    if (!draft || !transcript) return
-    const input = toCreateInput({
-      projectId: draft.projectId,
-      title: draft.title,
-      occurredAt: draft.occurredAt,
-      source: draft.source,
-      description: transcript.transcript,
-      notes: [transcript.additionalNote],
-      details,
-      action,
-    })
-    const saved = await submit(input, [])
-    if (saved) {
-      setCaseNumber(saved.case_number)
-      setStep('done')
-    }
-  }
-
-  if (step === 'action') {
-    return (
-      <SharedStep
-        heading="Cause and action"
-        percent={voiceProgress(filled, 3)}
-        onBack={() => setStep('details')}
-      >
-        <CaseActionForm
-          value={action}
-          onChange={setAction}
-          onSubmit={submitCase}
-          isSubmitting={isSending}
-          submitError={submitError}
-        />
-      </SharedStep>
-    )
-  }
+  const text = transcript.transcript.trim()
+  const shortTranscript =
+    text.length > reviewTranscriptLength ? `${text.slice(0, reviewTranscriptLength)}…` : text
 
   return (
-    <SharedStep heading="Thank you!" percent={voiceProgress(filled, 4)} caseNumber={caseNumber}>
-      <CaseSummary title={draft.title} details={details} action={action} onExit={onFinish} />
-    </SharedStep>
-  )
-}
-
-type SharedStepProps = {
-  heading: string
-  percent: number
-  /** Leave out on the last screen, which has no Back. */
-  onBack?: () => void
-  caseNumber?: string | null
-  children: ReactNode
-}
-
-/** Page around a step shared with the image flow: header, heading and the step itself. */
-function SharedStep({ heading, percent, onBack, caseNumber, children }: SharedStepProps) {
-  const headingRef = useRef<HTMLHeadingElement>(null)
-
-  // Move focus to the heading on each new screen, so screen readers announce it.
-  useEffect(() => {
-    headingRef.current?.focus()
-  }, [heading])
-
-  return (
-    <main className="workspace-main image-flow" aria-labelledby="voice-flow-title">
-      <CaseHeader onBack={onBack} percent={percent} caseNumber={caseNumber} />
-      <h1 id="voice-flow-title" ref={headingRef} tabIndex={-1}>
-        {heading}
-      </h1>
-      {children}
-    </main>
+    <ReportSteps
+      step={step}
+      onStepChange={setStep}
+      onBackFromDetails={() => setStep('transcript')}
+      draft={report}
+      onDraftChange={setReport}
+      category={category}
+      onCategoryChange={setCategory}
+      fields={{
+        projectId: draft.projectId,
+        title: draft.title,
+        occurredAt: draft.occurredAt,
+        source: draft.source,
+        description: transcript.transcript,
+        notes: [transcript.additionalNote],
+      }}
+      uploads={[]}
+      reviewStart={
+        <dl className="image-flow-review-list">
+          <dt>Category</dt>
+          <dd>{categoryLabel(category)}</dd>
+          <dt>Title</dt>
+          <dd>{draft.title}</dd>
+          <dt>Date and time</dt>
+          <dd>{formatOccurredAt(draft.occurredAt)}</dd>
+          {shortTranscript && (
+            <>
+              <dt>Transcript</dt>
+              <dd>{shortTranscript}</dd>
+            </>
+          )}
+        </dl>
+      }
+      onEditStart={() => setStep('transcript')}
+      editStartLabel="Edit the transcript"
+      ownFilled={voiceOwnFields}
+      ownTotal={voiceOwnFields}
+      ownSteps={2}
+      onFinish={onFinish}
+    />
   )
 }

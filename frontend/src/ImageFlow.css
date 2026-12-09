@@ -729,3 +729,8 @@
   opacity: .6;
   cursor: progress;
 }
+
+/* Category picker at the top of "Add details" (voice flow) */
+.image-flow-category-details {
+  margin: 0 0 20px;
+}
