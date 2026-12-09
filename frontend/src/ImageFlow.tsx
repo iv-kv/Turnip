@@ -1,3 +1,4 @@
+import ImageAnnotator from './ImageAnnotator'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import './ImageFlow.css'
 
@@ -6,7 +7,25 @@ type ImageFlowProps = {
   onExit: () => void
 }
 
-type Step = 'image' | 'details'
+type Step = 'image' | 'details' | 'action' | 'done'
+
+const headings: Record<Step, string> = {
+  image: 'Add an image',
+  details: 'Add details',
+  action: 'Cause and action',
+  done: 'Thank you!',
+}
+
+// Where "Back" goes from each step (null = leave the flow).
+const previousStep: Record<Step, Step | null> = {
+  image: null,
+  details: 'image',
+  action: 'details',
+  done: null,
+}
+
+// How many steps are completed when you are on a step (for the progress ring).
+const completedBefore: Record<Step, number> = { image: 0, details: 1, action: 2, done: 3 }
 
 // Same types and size limit as the backend accepts for photos (routers/attachments.py).
 const imageTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif']
@@ -22,6 +41,57 @@ const disciplines = ['ARK', 'RIB', 'RIV', 'RIE', 'RIBr', 'RIAku', 'RIG', 'Other'
 const phases = ['Concept', 'Preliminary design', 'Detailed design', 'Construction']
 const levels = ['Low', 'Medium', 'High']
 
+// Step 3 (action). Closed list of main causes, so causes can be compared across projects.
+const causeCategories = [
+  'Missing coordination between disciplines',
+  'Regulation misinterpreted',
+  'Wrong or outdated input data',
+  'Modelling or drawing error',
+  'Other',
+]
+
+// How the user answers the suggested cause. "Not sure yet" avoids forcing a guess,
+// which would only add wrong data.
+type CauseAnswer = '' | 'yes' | 'change' | 'unsure'
+const causeAnswers: { value: Exclude<CauseAnswer, ''>; label: string }[] = [
+  { value: 'yes', label: 'Yes' },
+  { value: 'change', label: 'Change' },
+  { value: 'unsure', label: 'Not sure yet' },
+]
+
+// TEMPORARY PLACEHOLDER: the cause and solutions "suggested" for every case until the
+// knowledge bank / AI exists in the backend. Replace with the suggestions the API returns.
+const placeholderCause = 'Missing coordination between disciplines'
+const placeholderSolutions = [
+  {
+    id: 'meeting',
+    title: 'Hold a coordination meeting between the disciplines involved',
+    detail: 'Worked in 6 of 8 similar deviations',
+  },
+  {
+    id: 'revision',
+    title: 'Update the drawing and issue a new revision',
+    detail: 'Worked in 4 of 5 similar deviations',
+  },
+  {
+    id: 'clash-check',
+    title: 'Run a clash check in the BIM model before the next delivery',
+    detail: 'Worked in 3 of 4 similar deviations',
+  },
+]
+
+// TEMPORARY PLACEHOLDER: people in the company. Replace with users from the backend.
+const people = ['Aleksandra Høye', 'Markus Lindqvist', 'Ingrid Berg']
+const actionStatuses = ['Not started', 'In progress', 'Done']
+
+type FollowUpAction = {
+  id: number
+  description: string
+  owner: string
+  deadline: string
+  status: string
+}
+
 /** The current local time in the format a datetime-local input uses: "2026-12-08T14:05". */
 function localNow() {
   const now = new Date()
@@ -35,7 +105,9 @@ function localNow() {
 /**
  * Logging a case from an image: a site photo, a screenshot or a marked-up drawing.
  * Step 1 (image) collects title, date and the image; step 2 (details) collects
- * discipline, design phase, severity (probability × consequence), regulation and a note.
+ * discipline, design phase, severity (probability × consequence), regulation and a note;
+ * step 3 (action) collects the root cause, the chosen solution, the case officer and
+ * follow-up actions; then a confirmation screen.
  * Nothing is sent to the server yet: everything lives in this component's state.
  */
 export default function ImageFlow({ onExit }: ImageFlowProps) {
@@ -44,6 +116,9 @@ export default function ImageFlow({ onExit }: ImageFlowProps) {
   const [occurredAt, setOccurredAt] = useState(localNow)
   const [image, setImage] = useState<File | null>(null)
   const [imageError, setImageError] = useState('')
+  // Marking up: the editor is open; originalImage keeps the unmarked image so markings can be removed.
+  const [isMarkingUp, setIsMarkingUp] = useState(false)
+  const [originalImage, setOriginalImage] = useState<File | null>(null)
   // True while the (mocked) image analysis runs after an image is added.
   const [isProcessing, setIsProcessing] = useState(false)
   // True while the title is the generated suggestion; false once the user edits it.
@@ -59,6 +134,16 @@ export default function ImageFlow({ onExit }: ImageFlowProps) {
   const [note, setNote] = useState('')
   const [riskError, setRiskError] = useState('')
 
+  // Step 3: action. What Turnip wants most: the root cause and the solution.
+  const [causeAnswer, setCauseAnswer] = useState<CauseAnswer>('')
+  const [causeCategory, setCauseCategory] = useState('')
+  const [otherCause, setOtherCause] = useState('')
+  const [solution, setSolution] = useState('') // id of a suggestion, or 'own'
+  const [ownSolution, setOwnSolution] = useState('')
+  const [caseOfficer, setCaseOfficer] = useState('')
+  const [actions, setActions] = useState<FollowUpAction[]>([])
+  const nextActionId = useRef(1)
+
   const headingRef = useRef<HTMLHeadingElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const processingTimer = useRef<number | undefined>(undefined)
@@ -71,15 +156,38 @@ export default function ImageFlow({ onExit }: ImageFlowProps) {
   // Stop a running analysis if the user leaves the flow.
   useEffect(() => () => window.clearTimeout(processingTimer.current), [])
 
-  // The ring counts filled-in fields plus completed steps, so it goes up on "Next"
-  // and down again on "Back". Step 1 has 3 fields; step 2 has 4 required fields
-  // (regulation and note are optional, so the ring can reach 100% without them).
-  // Completed steps: step 1 when on step 2 (step 2 itself completes on submit, later).
-  const fields = [title.trim(), occurredAt, image, discipline, phase, probability, consequence]
-  const totalSteps = 2
-  const completedSteps = step === 'details' ? 1 : 0
-  const done = fields.filter(Boolean).length + completedSteps
+  // The ring counts required fields plus completed steps, so it goes up on "Next"
+  // and down again on "Back". Optional fields (regulation, note, follow-up actions)
+  // don't count, so the ring can reach 100% without them.
+  const fields = [
+    title.trim(),
+    occurredAt,
+    image,
+    discipline,
+    phase,
+    probability,
+    consequence,
+    causeAnswer,
+    solution,
+    caseOfficer,
+  ]
+  const totalSteps = 3
+  const done = fields.filter(Boolean).length + completedBefore[step]
   const progress = Math.round((done / (fields.length + totalSteps)) * 100)
+
+  // What the case ends up with, for the confirmation screen.
+  const rootCause =
+    causeAnswer === 'yes'
+      ? placeholderCause
+      : causeAnswer === 'change'
+        ? causeCategory === 'Other'
+          ? `Other: ${otherCause.trim()}`
+          : causeCategory
+        : 'Not known yet'
+  const chosenSolution =
+    solution === 'own'
+      ? ownSolution.trim()
+      : (placeholderSolutions.find((item) => item.id === solution)?.title ?? '')
 
   function pickImage(input: HTMLInputElement) {
     const file = input.files?.[0]
@@ -92,6 +200,7 @@ export default function ImageFlow({ onExit }: ImageFlowProps) {
     }
     setImageError('')
     setImage(file)
+    setOriginalImage(null) // a new image has no markings yet
 
     // Keep a title the user typed themselves; otherwise suggest one from the image.
     const keepOwnTitle = title.trim() !== '' && !titleSuggested
@@ -113,6 +222,8 @@ export default function ImageFlow({ onExit }: ImageFlowProps) {
     window.clearTimeout(processingTimer.current)
     setIsProcessing(false)
     setImage(null)
+    setOriginalImage(null)
+    setIsMarkingUp(false)
     // A suggested title belonged to that image, so it goes too. A typed title stays.
     if (titleSuggested) {
       setTitle('')
@@ -131,19 +242,47 @@ export default function ImageFlow({ onExit }: ImageFlowProps) {
       setRiskError('Choose a square in the risk matrix.')
       return
     }
-    // TODO: go to step 4 (action) once it exists
+    setStep('action')
   }
+
+  function handleSubmitReport(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault() // the browser already checked the required choices
+    // TODO: send the whole case to the backend once the case endpoints exist.
+    setStep('done')
+  }
+
+  function addAction() {
+    const id = nextActionId.current++
+    setActions((list) => [
+      ...list,
+      { id, description: '', owner: '', deadline: '', status: actionStatuses[0] },
+    ])
+  }
+
+  function updateAction(id: number, change: Partial<FollowUpAction>) {
+    setActions((list) => list.map((item) => (item.id === id ? { ...item, ...change } : item)))
+  }
+
+  function removeAction(id: number) {
+    setActions((list) => list.filter((item) => item.id !== id))
+  }
+
+  const backTo = previousStep[step]
 
   return (
     <main className="workspace-main image-flow" aria-labelledby="image-flow-title">
       <div className="image-flow-top">
-        <button
-          className="text-button login-back"
-          type="button"
-          onClick={() => (step === 'details' ? setStep('image') : onExit())}
-        >
-          <span aria-hidden="true">←</span> Back
-        </button>
+        {step !== 'done' ? (
+          <button
+            className="text-button login-back"
+            type="button"
+            onClick={() => (backTo ? setStep(backTo) : onExit())}
+          >
+            <span aria-hidden="true">←</span> Back
+          </button>
+        ) : (
+          <span />
+        )}
 
         <div className="image-flow-status">
           <div className="image-flow-case">
@@ -161,10 +300,10 @@ export default function ImageFlow({ onExit }: ImageFlowProps) {
       </div>
 
       <h1 id="image-flow-title" ref={headingRef} tabIndex={-1}>
-        {step === 'image' ? 'Add an image' : 'Add details'}
+        {headings[step]}
       </h1>
 
-      {step === 'image' ? (
+      {step === 'image' && (
         <>
           <p className="workspace-intro">
             Start from a site photo, a screenshot or a marked-up drawing.
@@ -183,7 +322,17 @@ export default function ImageFlow({ onExit }: ImageFlowProps) {
                 onChange={(event) => pickImage(event.currentTarget)}
               />
 
-              {image ? (
+              {image && isMarkingUp ? (
+                <ImageAnnotator
+                  file={image}
+                  onSave={(marked) => {
+                    if (!originalImage) setOriginalImage(image) // keep the unmarked version
+                    setImage(marked)
+                    setIsMarkingUp(false)
+                  }}
+                  onCancel={() => setIsMarkingUp(false)}
+                />
+              ) : image ? (
                 <div className="image-flow-preview">
                   <ImagePreview file={image} />
                   {isProcessing && (
@@ -192,9 +341,31 @@ export default function ImageFlow({ onExit }: ImageFlowProps) {
                       Analysing image and generating a title…
                     </p>
                   )}
-                  <button className="text-button" type="button" onClick={removeImage}>
-                    Remove image
-                  </button>
+                  <div className="image-flow-image-actions">
+                    <button
+                      className="text-button"
+                      type="button"
+                      disabled={isProcessing}
+                      onClick={() => setIsMarkingUp(true)}
+                    >
+                      ✏️ {originalImage ? 'Add more markings' : 'Add markings'}
+                    </button>
+                    {originalImage && (
+                      <button
+                        className="text-button"
+                        type="button"
+                        onClick={() => {
+                          setImage(originalImage)
+                          setOriginalImage(null)
+                        }}
+                      >
+                        Remove markings
+                      </button>
+                    )}
+                    <button className="text-button" type="button" onClick={removeImage}>
+                      Remove image
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <button
@@ -250,13 +421,15 @@ export default function ImageFlow({ onExit }: ImageFlowProps) {
             <button
               className="primary-button image-flow-next"
               type="submit"
-              disabled={isProcessing}
+              disabled={isProcessing || isMarkingUp}
             >
               Next
             </button>
           </form>
         </>
-      ) : (
+      )}
+
+      {step === 'details' && (
         <>
           <p className="workspace-intro">
             Tell us where in the project the deviation belongs and how serious it is.
@@ -354,6 +527,271 @@ export default function ImageFlow({ onExit }: ImageFlowProps) {
               Next
             </button>
           </form>
+        </>
+      )}
+
+      {step === 'action' && (
+        <>
+          <p className="workspace-intro">
+            Confirm the root cause and choose how the deviation will be solved.
+          </p>
+
+          <form className="image-flow-form" onSubmit={handleSubmitReport}>
+            {/* 1. Root cause: suggested, then confirmed, changed or left open. */}
+            <fieldset className="image-flow-group">
+              <legend>
+                Root cause <span className="image-flow-required" aria-hidden="true">*</span>
+              </legend>
+              <p className="image-flow-suggestion">
+                <span className="image-flow-suggested">Suggested</span> {placeholderCause}
+              </p>
+              <p className="image-flow-hint">Is this the cause?</p>
+
+              <div className="image-flow-pills">
+                {causeAnswers.map((answer) => (
+                  <label className="image-flow-pill" key={answer.value}>
+                    <input
+                      type="radio"
+                      name="image-flow-cause-answer"
+                      value={answer.value}
+                      required
+                      checked={causeAnswer === answer.value}
+                      onChange={() => setCauseAnswer(answer.value)}
+                    />
+                    <span>{answer.label}</span>
+                  </label>
+                ))}
+              </div>
+
+              {causeAnswer === 'change' && (
+                <div className="login-field">
+                  <label htmlFor="image-flow-cause-category">Main cause</label>
+                  <select
+                    id="image-flow-cause-category"
+                    required
+                    value={causeCategory}
+                    onChange={(event) => setCauseCategory(event.target.value)}
+                  >
+                    <option value="" disabled>
+                      Choose main cause
+                    </option>
+                    {causeCategories.map((item) => (
+                      <option key={item}>{item}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {causeAnswer === 'change' && causeCategory === 'Other' && (
+                <div className="login-field">
+                  <label htmlFor="image-flow-other-cause">Describe the cause</label>
+                  <input
+                    id="image-flow-other-cause"
+                    type="text"
+                    required
+                    maxLength={200}
+                    placeholder="What caused the deviation?"
+                    value={otherCause}
+                    onChange={(event) => setOtherCause(event.target.value)}
+                  />
+                </div>
+              )}
+            </fieldset>
+
+            {/* 2. Solution: pick a suggestion from similar cases, or write your own. */}
+            <fieldset className="image-flow-group">
+              <legend>
+                Solution <span className="image-flow-required" aria-hidden="true">*</span>
+              </legend>
+              <p className="image-flow-hint">
+                Suggestions from similar deviations. Choose the one you will try.
+              </p>
+
+              <div className="image-flow-options">
+                {placeholderSolutions.map((item) => (
+                  <label className="image-flow-option" key={item.id}>
+                    <input
+                      type="radio"
+                      name="image-flow-solution"
+                      value={item.id}
+                      required
+                      checked={solution === item.id}
+                      onChange={() => setSolution(item.id)}
+                    />
+                    <span className="image-flow-option-copy">
+                      <strong>{item.title}</strong>
+                      <span>{item.detail}</span>
+                    </span>
+                  </label>
+                ))}
+
+                <label className="image-flow-option">
+                  <input
+                    type="radio"
+                    name="image-flow-solution"
+                    value="own"
+                    required
+                    checked={solution === 'own'}
+                    onChange={() => setSolution('own')}
+                  />
+                  <span className="image-flow-option-copy">
+                    <strong>None of these</strong>
+                    <span>Describe your own solution.</span>
+                  </span>
+                </label>
+              </div>
+
+              {solution === 'own' && (
+                <div className="login-field">
+                  <label htmlFor="image-flow-own-solution">Your solution</label>
+                  <textarea
+                    id="image-flow-own-solution"
+                    rows={3}
+                    required
+                    value={ownSolution}
+                    onChange={(event) => setOwnSolution(event.target.value)}
+                  />
+                </div>
+              )}
+            </fieldset>
+
+            {/* 3. Case officer: who follows the case up. */}
+            <div className="login-field">
+              <label htmlFor="image-flow-case-officer">Case officer</label>
+              <select
+                id="image-flow-case-officer"
+                required
+                value={caseOfficer}
+                onChange={(event) => setCaseOfficer(event.target.value)}
+              >
+                <option value="" disabled>
+                  Choose case officer
+                </option>
+                {people.map((person) => (
+                  <option key={person}>{person}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* 4. Follow-up actions (optional): who does what, by when. */}
+            <fieldset className="image-flow-group">
+              <legend>Follow-up actions (optional)</legend>
+
+              {actions.length > 0 && (
+                <ul className="image-flow-actions">
+                  {actions.map((item, index) => (
+                    <li className="image-flow-action" key={item.id}>
+                      <div className="login-field image-flow-action-description">
+                        <input
+                          type="text"
+                          required
+                          aria-label={`Action ${index + 1}: description`}
+                          placeholder="What needs to be done?"
+                          value={item.description}
+                          onChange={(event) =>
+                            updateAction(item.id, { description: event.target.value })
+                          }
+                        />
+                      </div>
+                      <div className="login-field">
+                        <select
+                          aria-label={`Action ${index + 1}: owner`}
+                          value={item.owner}
+                          onChange={(event) => updateAction(item.id, { owner: event.target.value })}
+                        >
+                          <option value="">Owner</option>
+                          {people.map((person) => (
+                            <option key={person}>{person}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="login-field">
+                        <input
+                          type="date"
+                          aria-label={`Action ${index + 1}: deadline`}
+                          value={item.deadline}
+                          onChange={(event) =>
+                            updateAction(item.id, { deadline: event.target.value })
+                          }
+                        />
+                      </div>
+                      <div className="login-field">
+                        <select
+                          aria-label={`Action ${index + 1}: status`}
+                          value={item.status}
+                          onChange={(event) => updateAction(item.id, { status: event.target.value })}
+                        >
+                          {actionStatuses.map((status) => (
+                            <option key={status}>{status}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <button
+                        className="text-button image-flow-action-remove"
+                        type="button"
+                        aria-label={`Remove action ${index + 1}`}
+                        onClick={() => removeAction(item.id)}
+                      >
+                        Remove
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <button className="text-button image-flow-add" type="button" onClick={addAction}>
+                + New action
+              </button>
+            </fieldset>
+
+            <button className="primary-button image-flow-next" type="submit">
+              Submit report
+            </button>
+          </form>
+        </>
+      )}
+
+      {step === 'done' && (
+        <>
+          <p className="image-flow-thanks-note">
+            Your deviation is saved in the experience bank and used to warn about similar
+            risks in your next projects.
+          </p>
+
+          <dl className="image-flow-summary">
+            <dt>Title</dt>
+            <dd>{title}</dd>
+            <dt>Discipline</dt>
+            <dd>
+              {discipline} · {phase}
+            </dd>
+            <dt>Risk</dt>
+            <dd>
+              Probability {probability} × Consequence {consequence}
+            </dd>
+            <dt>Root cause</dt>
+            <dd>{rootCause}</dd>
+            <dt>Solution</dt>
+            <dd>{chosenSolution}</dd>
+            <dt>Case officer</dt>
+            <dd>{caseOfficer}</dd>
+            {actions.length > 0 && (
+              <>
+                <dt>Follow-up actions</dt>
+                <dd>{actions.length}</dd>
+              </>
+            )}
+          </dl>
+
+          {/* TEMPORARY: the follow-up ("did the solution work?", ISO 9001 clause 10.2 c/d)
+              needs saved cases in the backend. Until then this is only a note. */}
+          <p className="image-flow-hint">
+            You can update the case later to say whether the solution worked.
+          </p>
+
+          <button className="primary-button image-flow-next" type="button" onClick={onExit}>
+            Back to home
+          </button>
         </>
       )}
     </main>
