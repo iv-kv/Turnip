@@ -29,17 +29,11 @@ type Step = 'note' | 'transcript' | 'details' | 'action' | 'done'
 /** Voice note 2 text, kept together with the recording it belongs to. */
 type SavedTranscript = VoiceTranscriptResult & { recording: Blob }
 
-/** "voice-note.webm" etc. The backend checks the file type itself, not this name. */
-function recordingFilename(recording: Blob) {
-  const subtype = recording.type.split(';')[0].split('/')[1]
-  return `voice-note.${subtype === 'mp4' ? 'm4a' : subtype || 'webm'}`
-}
-
 /**
  * Logging a case from a voice note: Voice note 1 (project, source, title, time,
  * recording), Voice note 2 (transcript), then the same details and action steps
  * and confirmation as the image flow.
- * "Submit report" saves the case and uploads the recording (submitCase.ts).
+ * "Submit report" saves the case with the edited transcript and optional note.
  */
 export default function VoiceFlow({ onExit, onFinish }: VoiceFlowProps) {
   const [step, setStep] = useState<Step>('note')
@@ -115,8 +109,7 @@ export default function VoiceFlow({ onExit, onFinish }: VoiceFlowProps) {
       details,
       action,
     })
-    const recording = { file: draft.recording, filename: recordingFilename(draft.recording) }
-    const saved = await submit(input, [recording])
+    const saved = await submit(input, [])
     if (saved) {
       setCaseNumber(saved.case_number)
       setStep('done')
