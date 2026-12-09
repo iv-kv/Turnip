@@ -59,7 +59,13 @@ export default function VoiceFlow({ onExit, onFinish }: VoiceFlowProps) {
         onNext={(next) => {
           setDraft(next)
           // A new recording needs a new transcript.
-          if (transcript?.recording !== next.recording) setTranscript(null)
+          if (transcript && transcript.recording !== next.recording) {
+            setTranscript({
+              recording: next.recording,
+              transcript: '',
+              additionalNote: transcript.additionalNote,
+            })
+          }
           setStep('transcript')
         }}
       />
