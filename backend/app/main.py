@@ -14,12 +14,13 @@ from app.routers import (
     auth,
     dev,
     deviations,
+    people,
     projects,
     site_spots,
     transcriptions,
     users,
 )
-from app.seed import seed_demo_data, seed_demo_site_spots
+from app.seed import seed_demo_data, seed_demo_site_spots, seed_missing_demo_users
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -37,6 +38,8 @@ async def lifespan(app: FastAPI):
                 logger.info("Database not empty, skipping demo data")
             if spots := seed_demo_site_spots(db):
                 logger.info("Seeded %d demo site spots", spots)
+            if added := seed_missing_demo_users(db):
+                logger.info("Seeded %d new demo users", added)
     yield
 
 
@@ -45,6 +48,7 @@ app = FastAPI(title="Turnip API", version="0.1.0", lifespan=lifespan)
 app.include_router(auth.router)
 app.include_router(projects.router)
 app.include_router(users.router)
+app.include_router(people.router)
 app.include_router(deviations.router)
 app.include_router(attachments.router)
 app.include_router(site_spots.router)

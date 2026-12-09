@@ -1,13 +1,41 @@
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import Integer, cast, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.db import get_db
 from app.deps import get_current_user
-from app.models import Deviation, Project, User, UserRole
+from app.models import Deviation, DeviationAction, Project, User, UserRole
 from app.schemas import DeviationCreate, DeviationRead
 
 router = APIRouter(prefix="/api/deviations", tags=["deviations"])
+
+# Loads everything DeviationRead shows in a few extra queries, not one per deviation.
+FULL_DEVIATION = (
+    selectinload(Deviation.attachments),
+    selectinload(Deviation.case_officer),
+    selectinload(Deviation.actions).selectinload(DeviationAction.owner),
+)
+
+# Any fixed number: the key of the Postgres lock that hands out case numbers.
+CASE_NUMBER_LOCK = 20261207
+
+
+def next_case_number(db: Session) -> str:
+    """The next free case number for this year: AVV-2026-0001, AVV-2026-0002, ...
+
+    Holds a lock until the transaction ends, so two cases created at the same
+    time can't get the same number.
+    """
+    db.execute(select(func.pg_advisory_xact_lock(CASE_NUMBER_LOCK)))
+    prefix = f"AVV-{datetime.now(timezone.utc).year}-"
+    # Compare as numbers, so AVV-2026-10000 comes after AVV-2026-9999.
+    last = db.scalar(
+        select(func.max(cast(func.substr(Deviation.case_number, len(prefix) + 1), Integer)))
+        .where(Deviation.case_number.startswith(prefix))
+    )
+    return f"{prefix}{(last or 0) + 1:04d}"
 
 
 @router.post("", response_model=DeviationRead, status_code=status.HTTP_201_CREATED)
@@ -16,18 +44,38 @@ def create_deviation(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Report a new deviation as the signed-in user.
+    """Report a new deviation as the signed-in user. It gets a case number and
+    starts as unresolved.
 
     Add photos and a voice note afterwards with POST /api/deviations/{id}/attachments.
     """
     if db.get(Project, data.project_id) is None:
         raise HTTPException(status_code=404, detail="Project not found")
 
-    deviation = Deviation(**data.model_dump(), reporter_id=user.id)
+    # The case officer and action owners must be existing users.
+    people_ids = {data.case_officer_id, *(action.owner_id for action in data.actions)}
+    people_ids.discard(None)
+    if people_ids:
+        found = set(db.scalars(select(User.id).where(User.id.in_(people_ids))))
+        if found != people_ids:
+            raise HTTPException(status_code=404, detail="User not found")
+
+    deviation = Deviation(
+        **data.model_dump(exclude={"actions"}),
+        reporter_id=user.id,
+        case_number=next_case_number(db),
+        actions=[DeviationAction(**action.model_dump()) for action in data.actions],
+    )
     db.add(deviation)
     db.commit()
-    db.refresh(deviation)  # load id and created_at set by the database
-    return deviation
+    return load_deviation(db, deviation.id)
+
+
+def load_deviation(db: Session, deviation_id: int) -> Deviation | None:
+    """One deviation with everything DeviationRead shows, or None."""
+    return db.scalars(
+        select(Deviation).options(*FULL_DEVIATION).where(Deviation.id == deviation_id)
+    ).first()
 
 
 @router.get("", response_model=list[DeviationRead])
@@ -46,7 +94,7 @@ def list_deviations(
 
     query = (
         select(Deviation)
-        .options(selectinload(Deviation.attachments))  # one extra query, not one per deviation
+        .options(*FULL_DEVIATION)
         .order_by(Deviation.created_at.desc(), Deviation.id.desc())
     )
     if project_id is not None:
