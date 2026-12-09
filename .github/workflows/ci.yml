@@ -24,6 +24,23 @@ jobs:
 
   backend:
     runs-on: ubuntu-latest
+    # The tests need PostgreSQL. They create their own database (turnip_test) on it.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: turnip
+          POSTGRES_PASSWORD: turnip
+          POSTGRES_DB: turnip
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U turnip"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://turnip:turnip@localhost:5432/turnip
     defaults:
       run:
         working-directory: backend
@@ -33,6 +50,9 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: backend/requirements.txt
-      - run: pip install -r requirements.txt
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
+      - run: pip install -r requirements.txt -r requirements-dev.txt
       - run: python -m compileall app
+      - run: pytest
