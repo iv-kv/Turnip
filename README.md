@@ -17,14 +17,28 @@ docker compose up --build
 
 ## Tests
 
-Backend tests (pytest), with the containers running:
+CI runs both on every pull request.
+
+**Backend** (pytest), with the containers running:
 
 ```
 docker compose exec backend pytest
 ```
 
 They use their own database (`turnip_test`, created fresh on each run), so your dev data
-is never touched. CI runs them on every pull request.
+is never touched.
+
+**Frontend** (Vitest), with the containers running:
+
+```
+docker compose exec frontend npm test
+```
+
+Or without Docker, from the `frontend` folder: `npm test` (`npm run test:watch` reruns the
+tests on every save).
+
+After pulling new dependencies, rebuild once: `docker compose up -d --build -V frontend`
+(`-V` gives the container a fresh `node_modules`, otherwise it keeps the old one).
 
 ## Documentation
 

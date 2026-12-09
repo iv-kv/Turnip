@@ -59,6 +59,7 @@ services:
       - ./backend/migrations:/app/migrations   # new migrations without rebuild
       - ./backend/tests:/app/tests             # tests, run with: docker compose exec backend pytest
       - ./backend/pytest.ini:/app/pytest.ini
+      - whisper_cache:/root/.cache/huggingface   # speech model (~460 MB), downloaded once
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
     depends_on:
       db:
@@ -87,3 +88,4 @@ services:
 volumes:
   db_data:
   storage_data:
+  whisper_cache:
