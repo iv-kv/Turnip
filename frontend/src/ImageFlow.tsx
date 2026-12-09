@@ -1,5 +1,6 @@
 import ImageAnnotator from './ImageAnnotator'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { analyseImage } from './api'
 import CaseHeader from './report/CaseHeader'
 import {
   categoryLabel,
@@ -15,6 +16,12 @@ import {
   type ReportDraft,
 } from './report/reportDraft'
 import ReportSteps, { type ReportStep } from './report/ReportSteps'
+import {
+  applySuggestion,
+  detailSuggestionsOf,
+  placeholderSuggestion,
+  withoutSuggestion,
+} from './report/suggestions'
 import './ImageFlow.css'
 
 type ImageFlowProps = {
@@ -31,22 +38,6 @@ type Step = 'image' | ReportStep
 const imageTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif']
 const imageAccept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif'
 const maxImageBytes = 10 * 1024 * 1024
-
-// TEMPORARY PLACEHOLDER: the title "generated" from every image until real image
-// analysis exists in the backend (see pickImage).
-const placeholderTitle = 'Possible design deviation in drawing'
-
-// TEMPORARY PLACEHOLDER: the category "suggested" from every image. Replace with what the
-// image analysis returns.
-const placeholderCategory: CaseCategory = 'design'
-
-// TEMPORARY PLACEHOLDER: the discipline and design phase "suggested" from every image,
-// pre-filled on Add details. Replace with what the image analysis returns.
-// The values are the backend codes from options.ts.
-const placeholderDetailSuggestions: DetailSuggestions = {
-  discipline: 'RIB',
-  phase: 'detailed_design',
-}
 
 // Required fields on the image step: image, category, title and date.
 const ownTotal = 4
@@ -77,7 +68,7 @@ export default function ImageFlow({ onExit, onFinish }: ImageFlowProps) {
   // Marking up: the editor is open; originalImage keeps the unmarked image so markings can be removed.
   const [isMarkingUp, setIsMarkingUp] = useState(false)
   const [originalImage, setOriginalImage] = useState<File | null>(null)
-  // True while the (mocked) image analysis runs after an image is added.
+  // True while the image analysis runs after an image is added.
   const [isProcessing, setIsProcessing] = useState(false)
   // True while the title is the generated suggestion; false once the user edits it.
   const [titleSuggested, setTitleSuggested] = useState(false)
@@ -93,15 +84,13 @@ export default function ImageFlow({ onExit, onFinish }: ImageFlowProps) {
 
   const headingRef = useRef<HTMLHeadingElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
-  const processingTimer = useRef<number | undefined>(undefined)
+  // Counts analyses, so only the answer for the latest image is used.
+  const analysisRun = useRef(0)
 
   // Move focus to the heading when the image step opens, so screen readers announce it.
   useEffect(() => {
     if (step === 'image') headingRef.current?.focus()
   }, [step])
-
-  // Stop a running analysis if the user leaves the flow.
-  useEffect(() => () => window.clearTimeout(processingTimer.current), [])
 
   const ownFilled = [title.trim(), occurredAt, image, category].filter(Boolean).length
 
@@ -118,45 +107,37 @@ export default function ImageFlow({ onExit, onFinish }: ImageFlowProps) {
     setImage(file)
     setOriginalImage(null) // a new image has no markings yet
 
-    // Keep a title the user typed themselves; otherwise suggest one from the image.
+    // A title or category the user chose themselves stays; suggestions are only for the rest.
     const keepOwnTitle = title.trim() !== '' && !titleSuggested
-    // Same for the category: a category the user chose themselves stays.
     const keepOwnCategory = category !== '' && !categorySuggested
-    setIsProcessing(true)
-    window.clearTimeout(processingTimer.current)
-    // TEMPORARY PLACEHOLDER: pretends to analyse the image for 1.5 seconds and then fills in
-    // a fixed category, title, discipline and phase. Replace with a real call to the backend
-    // (image analysis) once that exists; what it returns goes into the setters below.
-    processingTimer.current = window.setTimeout(() => {
-      setIsProcessing(false)
-      if (!keepOwnTitle) {
-        setTitle(placeholderTitle)
-        setTitleSuggested(true)
-      }
-      if (!keepOwnCategory) {
-        setCategory(placeholderCategory)
-        setCategorySuggested(true)
-      }
-      // Pre-fill discipline and phase, but only where the user hasn't chosen anything yet.
-      setDetailSuggestions(placeholderDetailSuggestions)
-      setDraft((current) => ({
-        ...current,
-        details: {
-          ...current.details,
-          discipline: current.details.discipline || placeholderDetailSuggestions.discipline || '',
-          phase: current.details.phase || placeholderDetailSuggestions.phase || '',
-        },
-      }))
-    }, 1500)
+    clearSuggestions() // suggestions from a previous image don't belong to this one
+    void analyse(file, keepOwnTitle, keepOwnCategory)
   }
 
-  function removeImage() {
-    window.clearTimeout(processingTimer.current)
+  /** Asks the backend what the image suggests (on the original image, before markings).
+   * No match or an error: the placeholder suggestion (TEMPORARY, see suggestions.ts). */
+  async function analyse(file: File, keepOwnTitle: boolean, keepOwnCategory: boolean) {
+    const run = ++analysisRun.current
+    setIsProcessing(true)
+    const result = await analyseImage(file, file.name || 'image.jpg').catch(() => null)
+    if (run !== analysisRun.current) return // another image was chosen, or it was removed
     setIsProcessing(false)
-    setImage(null)
-    setOriginalImage(null)
-    setIsMarkingUp(false)
-    // A suggested title belonged to that image, so it goes too. A typed title stays.
+
+    const suggestion = result ?? placeholderSuggestion
+    if (!keepOwnTitle) {
+      setTitle(suggestion.title)
+      setTitleSuggested(true)
+    }
+    if (!keepOwnCategory) {
+      setCategory(suggestion.category)
+      setCategorySuggested(true)
+    }
+    setDetailSuggestions(detailSuggestionsOf(suggestion))
+    setDraft((current) => applySuggestion(current, suggestion))
+  }
+
+  /** Takes away the values that were suggested and not changed. What the user typed stays. */
+  function clearSuggestions() {
     if (titleSuggested) {
       setTitle('')
       setTitleSuggested(false)
@@ -165,19 +146,17 @@ export default function ImageFlow({ onExit, onFinish }: ImageFlowProps) {
       setCategory('')
       setCategorySuggested(false)
     }
-    // Same for discipline and phase: clear them only if they are still the suggested values.
-    setDraft((current) => ({
-      ...current,
-      details: {
-        ...current.details,
-        discipline:
-          current.details.discipline === detailSuggestions.discipline
-            ? ''
-            : current.details.discipline,
-        phase: current.details.phase === detailSuggestions.phase ? '' : current.details.phase,
-      },
-    }))
+    setDraft((current) => withoutSuggestion(current, detailSuggestions))
     setDetailSuggestions({})
+  }
+
+  function removeImage() {
+    analysisRun.current++ // a running analysis belonged to this image: ignore its answer
+    setIsProcessing(false)
+    setImage(null)
+    setOriginalImage(null)
+    setIsMarkingUp(false)
+    clearSuggestions()
   }
 
   function handleNext(event: FormEvent<HTMLFormElement>) {

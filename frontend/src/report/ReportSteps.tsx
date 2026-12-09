@@ -39,6 +39,8 @@ type ReportStepsProps = {
   category: CaseCategory | ''
   /** When given, "Add details" asks for the category (for flows that don't ask earlier). */
   onCategoryChange?: (category: CaseCategory) => void
+  /** True while that category is the suggested one: shows a "Suggested" label. */
+  categorySuggested?: boolean
   /** Suggested discipline and phase, shown with a "Suggested" label on the design details. */
   suggestions?: DetailSuggestions
 
@@ -83,6 +85,7 @@ export default function ReportSteps({
   onDraftChange,
   category,
   onCategoryChange,
+  categorySuggested = false,
   suggestions,
   fields,
   uploads,
@@ -159,7 +162,10 @@ export default function ReportSteps({
         <>
           {onCategoryChange && (
             <fieldset className="image-flow-category image-flow-category-details">
-              <legend>Category</legend>
+              <legend>
+                Category
+                {categorySuggested && <span className="image-flow-suggested">Suggested</span>}
+              </legend>
               <div className="image-flow-pills">
                 {categoryOptions.map((option) => (
                   <label className="image-flow-pill" key={option.value}>

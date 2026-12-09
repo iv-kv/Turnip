@@ -240,6 +240,50 @@ export function transcribeVoiceNote(
   })
 }
 
+// --- Analysis of a new case's image or voice note ---
+
+/** A past case from the knowledge bank that looks like the new one. */
+export type SimilarCase = {
+  case_number: string
+  title: string
+}
+
+/** What the analysis suggests for a new case. The user sees each value as "Suggested".
+ * TEMPORARY: the backend only recognises the demo cases for now (routers/analysis.py). */
+export type Suggestion = {
+  title: string
+  category: CaseCategory
+  source: ReportSource | null
+  discipline: Discipline | null
+  phase: DesignPhase | null
+  probability: RiskLevel | null
+  consequence: RiskLevel | null
+  regulation: string | null
+  cause: string | null
+  solution: string | null
+  similar_cases: SimilarCase[]
+}
+
+/** Suggestions for a new case from its image, or null when nothing is recognised. */
+export function analyseImage(file: Blob, filename: string): Promise<Suggestion | null> {
+  const form = new FormData()
+  form.append('file', file, filename)
+
+  return request<Suggestion | null>('/api/analysis/image', {
+    method: 'POST',
+    body: form,
+  })
+}
+
+/** Suggestions for a new case from what the reporter said (e.g. the voice note
+ * transcript), or null when nothing is recognised. */
+export function analyseText(text: string): Promise<Suggestion | null> {
+  return request<Suggestion | null>('/api/analysis/text', {
+    method: 'POST',
+    body: JSON.stringify({ text }),
+  })
+}
+
 export type Project = {
   id: number
   name: string
