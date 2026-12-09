@@ -15,6 +15,17 @@ docker compose up --build
 - App: http://localhost:5173
 - API docs: http://localhost:8000/docs
 
+## Tests
+
+Backend tests (pytest), with the containers running:
+
+```
+docker compose exec backend pytest
+```
+
+They use their own database (`turnip_test`, created fresh on each run), so your dev data
+is never touched. CI runs them on every pull request.
+
 ## Documentation
 
 - [Backend API guide](docs/backend-api.md): everything for building the frontend on the API
