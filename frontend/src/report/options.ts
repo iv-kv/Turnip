@@ -49,7 +49,9 @@ export function describeRisk(probability: RiskLevel, consequence: RiskLevel) {
 
 export type CauseCategory = 'coordination' | 'regulation' | 'input_data' | 'modelling' | 'other'
 
-// Closed list of main causes, so causes can be compared across projects.
+// Closed list of main causes. No longer asked: the root cause is now free text (saved as
+// cause_note), because there are too many kinds of errors to classify well. Kept only to
+// show the cause of older cases on the report page.
 export const causeOptions: Option<CauseCategory>[] = [
   { value: 'coordination', label: 'Missing coordination between disciplines' },
   { value: 'regulation', label: 'Regulation misinterpreted' },
@@ -58,13 +60,13 @@ export const causeOptions: Option<CauseCategory>[] = [
   { value: 'other', label: 'Other' },
 ]
 
-// How the user answers the suggested cause. "Not sure yet" avoids forcing a guess,
-// which would only add wrong data.
-export type CauseAnswer = '' | 'yes' | 'change' | 'unsure'
+// How the user answers the suggested cause (optional). Skipping counts as "Not sure yet",
+// which avoids forcing a guess that would only add wrong data. To change the cause, the
+// user edits the text instead.
+export type CauseAnswer = '' | 'yes' | 'unsure'
 
 export const causeAnswers: { value: Exclude<CauseAnswer, ''>; label: string }[] = [
   { value: 'yes', label: 'Yes' },
-  { value: 'change', label: 'Change' },
   { value: 'unsure', label: 'Not sure yet' },
 ]
 
@@ -76,10 +78,11 @@ export const actionStatusOptions: Option<ActionStatus>[] = [
   { value: 'done', label: 'Done' },
 ]
 
-// TEMPORARY PLACEHOLDER: the cause "suggested" for every case until the knowledge bank /
-// AI exists in the backend. Replace with the suggestion the API returns.
+// TEMPORARY PLACEHOLDER: the root cause "suggested" for every case until the knowledge
+// bank / AI exists in the backend. Replace with the suggestion the API returns.
 // (Placeholder solutions are in solutions.ts, for the report page.)
-export const placeholderCause: CauseCategory = 'coordination'
+export const placeholderCause =
+  "A change in one discipline's model was not carried into the other disciplines' models."
 
 /** Step "Add details": where the deviation belongs and how serious it is. */
 export type CaseDetails = {
@@ -109,19 +112,23 @@ export type FollowUpAction = {
   status: ActionStatus
 }
 
-/** Step "Cause and action": root cause, solution, case officer and follow-up actions. */
+/** Step "Review and send": root cause, case officer and follow-up actions. */
 export type CaseAction = {
+  /** The root cause in words. Starts as the suggestion, like the title. */
+  cause: string
+  /** True while `cause` is still the unedited suggestion. */
+  causeSuggested: boolean
+  /** Answer to "Is this the cause?", only asked while the cause is the suggestion. */
   causeAnswer: CauseAnswer
-  causeCategory: CauseCategory | ''
-  otherCause: string
   caseOfficerId: number | null
   actions: FollowUpAction[]
 }
 
+// The root cause starts filled in with the suggestion, so it's easy to notice and keep.
 export const emptyCaseAction: CaseAction = {
+  cause: placeholderCause,
+  causeSuggested: true,
   causeAnswer: '',
-  causeCategory: '',
-  otherCause: '',
   caseOfficerId: null,
   actions: [],
 }
@@ -133,19 +140,29 @@ export function detailsFilled(details: CaseDetails) {
   ).length
 }
 
-/** Number of required fields on the two shared steps. */
-export const sharedRequiredFields = 6
+/** Number of required fields on the two shared steps: four details and the case officer.
+ * (The root cause is optional.) */
+export const sharedRequiredFields = 5
 
 export function labelOf<T extends string>(options: Option<T>[], value: T | '') {
   return options.find((option) => option.value === value)?.label ?? value
 }
 
+/**
+ * The root cause that is saved, or undefined when it is not known yet:
+ * - "Not sure yet" saves nothing;
+ * - the suggestion is only saved when the user answered "Yes" (skipping = not sure yet);
+ * - a cause the user wrote or edited is saved as it is (an emptied field saves nothing).
+ */
+export function savedCause(action: CaseAction) {
+  if (action.causeAnswer === 'unsure') return undefined
+  if (action.causeSuggested && action.causeAnswer !== 'yes') return undefined
+  return action.cause.trim() || undefined
+}
+
 /** The root cause as text, for summaries. */
 export function describeCause(action: CaseAction) {
-  if (action.causeAnswer === 'yes') return labelOf(causeOptions, placeholderCause)
-  if (action.causeAnswer !== 'change') return 'Not known yet'
-  if (action.causeCategory === 'other') return `Other: ${action.otherCause.trim()}`
-  return labelOf(causeOptions, action.causeCategory)
+  return savedCause(action) ?? 'Not known yet'
 }
 
 export function personName(people: Person[] | null, id: number | null) {

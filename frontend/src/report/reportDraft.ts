@@ -48,9 +48,9 @@ export function savedInvolved(draft: ReportDraft, category: CaseCategory | '') {
   return isDesignReport(category) ? undefined : draft.generalDetails.involved
 }
 
-// Required on the action step in these flows: the cause answer and the case officer.
-// (The solution is added later, on the report page.)
-const actionRequiredFields = 2
+// Required on the action step in these flows: only the case officer. The root cause is
+// optional, and the solution is added later, on the report page.
+const actionRequiredFields = 1
 
 type ProgressInput = {
   /** Required fields the flow's own steps have filled in, and how many there are. */
@@ -80,7 +80,7 @@ export function reportProgress({
   const filled =
     ownFilled +
     (design ? detailsFilled(draft.details) : generalDetailsFilled(draft.generalDetails)) +
-    [draft.action.causeAnswer, draft.action.caseOfficerId].filter(Boolean).length +
+    (draft.action.caseOfficerId ? 1 : 0) +
     completedSteps
   const total =
     ownTotal +

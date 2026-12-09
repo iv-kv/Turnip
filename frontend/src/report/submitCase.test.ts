@@ -57,8 +57,7 @@ describe('toCreateInput', () => {
       probability: 2,
       consequence: 3,
       regulation: 'TEK17 § 12-2',
-      cause_category: placeholderCause, // "Yes" confirms the suggested cause
-      cause_note: undefined,
+      cause_note: placeholderCause, // "Yes" confirms the suggested cause
       case_officer_id: 4,
       actions: [{ description: 'Update drawing', owner_id: 4, deadline: null, status: 'not_started' }],
     })
@@ -84,10 +83,20 @@ describe('toCreateInput', () => {
     expect(input.involved).toBe('Revit licence server')
   })
 
-  it('sends the own words for an "other" cause', () => {
-    const input = withAction({ causeAnswer: 'change', causeCategory: 'other', otherCause: ' Late input ' })
+  it('sends a cause the user wrote, trimmed, and no cause category', () => {
+    const input = withAction({ cause: ' Duct routed before the door was added ', causeSuggested: false })
 
-    expect(input.cause_category).toBe('other')
-    expect(input.cause_note).toBe('Late input')
+    expect(input.cause_note).toBe('Duct routed before the door was added')
+    expect(input.cause_category).toBeUndefined()
+  })
+
+  it('does not save the suggested cause unless confirmed with "Yes"', () => {
+    expect(withAction({}).cause_note).toBeUndefined() // skipped = not sure yet
+    expect(withAction({ causeAnswer: 'unsure' }).cause_note).toBeUndefined()
+    expect(withAction({ causeAnswer: 'yes' }).cause_note).toBe(placeholderCause)
+  })
+
+  it('saves no cause when the field was emptied', () => {
+    expect(withAction({ cause: '   ', causeSuggested: false }).cause_note).toBeUndefined()
   })
 })
