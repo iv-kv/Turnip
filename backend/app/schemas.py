@@ -17,6 +17,7 @@ from app.models import (
     CauseCategory,
     DesignPhase,
     Discipline,
+    ReportCategory,
     ReportSource,
     UserRole,
 )
@@ -114,6 +115,8 @@ class DeviationCreate(BaseModel):
 
     # Desktop register. The case number and status are set by the API.
     source: ReportSource | None = None
+    category: ReportCategory | None = None
+    involved: str | None = Field(default=None, max_length=200)
     occurred_at: datetime | None = None  # with a timezone, e.g. "2026-12-09T13:05:00Z"
     discipline: Discipline | None = None
     phase: DesignPhase | None = None
@@ -136,7 +139,13 @@ class DeviationCreate(BaseModel):
         return value
 
     @field_validator(
-        "description", "additional_note", "location", "regulation", "cause_note", "solution"
+        "description",
+        "additional_note",
+        "location",
+        "involved",
+        "regulation",
+        "cause_note",
+        "solution",
     )
     @classmethod
     def blank_to_none(cls, value: str | None) -> str | None:
@@ -166,6 +175,28 @@ class DeviationCreate(BaseModel):
         if self.cause_category == CauseCategory.OTHER and self.cause_note is None:
             raise ValueError("Describe the cause in cause_note when cause_category is other")
         return self
+
+
+class DeviationUpdate(BaseModel):
+    """What PATCH /api/deviations/{id} may change. Leave a field out to keep it;
+    send "" or null as solution to remove it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    solution: str | None = Field(default=None, max_length=500)
+    status: CaseStatus | None = None
+
+    @field_validator("solution")
+    @classmethod
+    def blank_to_none(cls, value: str | None) -> str | None:
+        return strip_or_none(value)
+
+    @field_validator("status")
+    @classmethod
+    def status_not_null(cls, value: CaseStatus | None) -> CaseStatus:
+        if value is None:
+            raise ValueError("status can't be null; leave it out to keep it")
+        return value
 
 
 class AttachmentRead(BaseModel):
@@ -205,6 +236,8 @@ class DeviationRead(BaseModel):
     case_number: str | None
     status: CaseStatus
     source: ReportSource | None
+    category: ReportCategory | None
+    involved: str | None
     occurred_at: datetime | None
     discipline: Discipline | None
     phase: DesignPhase | None

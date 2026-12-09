@@ -53,3 +53,66 @@
   width: 2rem;
   height: 2rem;
 }
+
+/* Shown under the transcript box while the recording is being transcribed. */
+.voice-transcribing {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 10px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #eef3ea;
+  border: 1px solid #d5e0cf;
+  color: #304f40;
+}
+
+.voice-transcript-field .voice-transcribing p {
+  margin: 0;
+}
+
+.voice-transcribing-title {
+  font-weight: 600;
+}
+
+.voice-transcript-field .voice-transcribing .voice-transcribing-hint {
+  margin-top: 2px;
+  font-size: 0.9em;
+  color: #4e5b53;
+}
+
+.voice-transcribing-spinner {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 3px solid #d5e0cf;
+  border-top-color: #304f40;
+  border-radius: 50%;
+  animation: voice-spin 800ms linear infinite;
+}
+
+.voice-transcribing-spinner.is-small {
+  width: 16px;
+  height: 16px;
+  border-width: 2px;
+  border-color: rgba(255, 255, 255, 0.4);
+  border-top-color: #fff;
+}
+
+.voice-button-busy {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@keyframes voice-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voice-transcribing-spinner {
+    animation-duration: 2400ms;
+  }
+}

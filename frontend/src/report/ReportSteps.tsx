@@ -8,7 +8,7 @@ import { categoryOptions, type CaseCategory } from './categories'
 import type { DetailSuggestions } from './details'
 import { describeRisk, disciplineOptions, labelOf, phaseOptions } from './options'
 import {
-  categoryNotes,
+  savedInvolved,
   isDesignReport,
   reportProgress,
   savedDetails,
@@ -127,7 +127,9 @@ export default function ReportSteps({
       occurredAt: fields.occurredAt,
       source: fields.source,
       description: fields.description,
-      notes: [...(fields.notes ?? []), ...categoryNotes(draft, category)],
+      category,
+      involved: savedInvolved(draft, category),
+      notes: fields.notes,
       details,
       action: draft.action,
     })
@@ -261,7 +263,6 @@ export default function ReportSteps({
             onSubmit={submitCase}
             isSubmitting={isSending}
             submitError={submitError}
-            showSolution={false}
           />
         </>
       )}

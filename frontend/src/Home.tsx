@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   getDeviations,
   getProjects,
+  updateDeviation,
   type CaseStatus,
   type Deviation,
   type Project,
@@ -65,8 +66,6 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
   // The report opened from a list, and where its Back button returns to.
   const [openReportId, setOpenReportId] = useState<Deviation['id'] | null>(null)
   const [reportBackTo, setReportBackTo] = useState<'home' | 'reports'>('home')
-  // TEMPORARY: solutions saved on the report page, until the backend can store them.
-  const [savedSolutions, setSavedSolutions] = useState<Record<number, string>>({})
   const headingRef = useRef<HTMLHeadingElement>(null)
   const hasOpened = useRef(false)
   const toast = useToast()
@@ -115,15 +114,21 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
   const pageCount = Math.max(1, Math.ceil(all.length / pageSize))
   const pageReports = all.slice(page * pageSize, (page + 1) * pageSize)
 
-  /** The report with a solution saved in this session, if there is one. */
-  function withSavedSolution(report: Deviation): Deviation {
-    const solution = savedSolutions[report.id]
-    return solution ? { ...report, solution } : report
-  }
-
   // A report can be opened from "My submitted reports" or from "Assigned to me".
-  const foundReport = [...all, ...assigned].find((report) => report.id === openReportId)
-  const openReport = foundReport ? withSavedSolution(foundReport) : undefined
+  const openReport = [...all, ...assigned].find((report) => report.id === openReportId)
+
+  /** Saves the solution, then shows the case as the server sent it back, in both lists. */
+  async function saveSolution(id: Deviation['id'], solution: string) {
+    const updated = await updateDeviation(id, { solution })
+    const replace = (list: Deviation[]) =>
+      list.map((report) => (report.id === updated.id ? updated : report))
+    setReports((current) =>
+      current.kind === 'loaded'
+        ? { ...current, deviations: replace(current.deviations), assigned: replace(current.assigned) }
+        : current,
+    )
+    toast.show('Solution saved', 'success')
+  }
 
   function projectName(report: Deviation) {
     return projects.find((item) => item.id === report.project_id)?.name
@@ -346,12 +351,7 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
           statusChip={statusChips[openReport.status]}
           backLabel={reportBackTo === 'reports' ? 'Back to all reports' : 'Back to home'}
           onBack={() => setView(reportBackTo)}
-          // TEMPORARY: kept in memory. Replace with an API call (e.g. PATCH /api/deviations/:id)
-          // once the backend can store solutions.
-          onSaveSolution={(solution) => {
-            setSavedSolutions((current) => ({ ...current, [openReport.id]: solution }))
-            toast.show('Solution saved', 'success')
-          }}
+          onSaveSolution={(solution) => saveSolution(openReport.id, solution)}
           headingRef={headingRef}
         />
       ) : (

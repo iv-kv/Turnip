@@ -195,3 +195,7 @@
     margin-bottom: 10px;
   }
 }
+.report-detail-error {
+  margin: 0;
+  color: #a1281c;
+}

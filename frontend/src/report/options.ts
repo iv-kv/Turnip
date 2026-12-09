@@ -76,26 +76,10 @@ export const actionStatusOptions: Option<ActionStatus>[] = [
   { value: 'done', label: 'Done' },
 ]
 
-// TEMPORARY PLACEHOLDER: the cause and solutions "suggested" for every case until the
-// knowledge bank / AI exists in the backend. Replace with the suggestions the API returns.
+// TEMPORARY PLACEHOLDER: the cause "suggested" for every case until the knowledge bank /
+// AI exists in the backend. Replace with the suggestion the API returns.
+// (Placeholder solutions are in solutions.ts, for the report page.)
 export const placeholderCause: CauseCategory = 'coordination'
-export const placeholderSolutions = [
-  {
-    id: 'meeting',
-    title: 'Hold a coordination meeting between the disciplines involved',
-    detail: 'Worked in 6 of 8 similar deviations',
-  },
-  {
-    id: 'revision',
-    title: 'Update the drawing and issue a new revision',
-    detail: 'Worked in 4 of 5 similar deviations',
-  },
-  {
-    id: 'clash-check',
-    title: 'Run a clash check in the BIM model before the next delivery',
-    detail: 'Worked in 3 of 4 similar deviations',
-  },
-]
 
 /** Step "Add details": where the deviation belongs and how serious it is. */
 export type CaseDetails = {
@@ -130,8 +114,6 @@ export type CaseAction = {
   causeAnswer: CauseAnswer
   causeCategory: CauseCategory | ''
   otherCause: string
-  solution: string // id of a placeholder solution, or 'own'
-  ownSolution: string
   caseOfficerId: number | null
   actions: FollowUpAction[]
 }
@@ -140,8 +122,6 @@ export const emptyCaseAction: CaseAction = {
   causeAnswer: '',
   causeCategory: '',
   otherCause: '',
-  solution: '',
-  ownSolution: '',
   caseOfficerId: null,
   actions: [],
 }
@@ -153,13 +133,8 @@ export function detailsFilled(details: CaseDetails) {
   ).length
 }
 
-/** Required fields filled in on the action step (for the progress ring). */
-export function actionFilled(action: CaseAction) {
-  return [action.causeAnswer, action.solution, action.caseOfficerId].filter(Boolean).length
-}
-
 /** Number of required fields on the two shared steps. */
-export const sharedRequiredFields = 7
+export const sharedRequiredFields = 6
 
 export function labelOf<T extends string>(options: Option<T>[], value: T | '') {
   return options.find((option) => option.value === value)?.label ?? value
@@ -171,12 +146,6 @@ export function describeCause(action: CaseAction) {
   if (action.causeAnswer !== 'change') return 'Not known yet'
   if (action.causeCategory === 'other') return `Other: ${action.otherCause.trim()}`
   return labelOf(causeOptions, action.causeCategory)
-}
-
-/** The chosen solution as text: a suggestion's title or the user's own text. */
-export function describeSolution(action: CaseAction) {
-  if (action.solution === 'own') return action.ownSolution.trim()
-  return placeholderSolutions.find((item) => item.id === action.solution)?.title ?? ''
 }
 
 export function personName(people: Person[] | null, id: number | null) {
