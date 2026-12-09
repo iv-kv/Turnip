@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 
 type VoiceRecorderProps = {
   recording: Blob | null
+  variant?: 'default' | 'circle'
   onRecordingChange: (recording: Blob | null) => void
 }
 
@@ -28,9 +29,11 @@ function VoicePlayback({ recording }: { recording: Blob }) {
 export default function VoiceRecorder({
   recording,
   onRecordingChange,
+  variant = 'default',
 }: VoiceRecorderProps) {
   const [phase, setPhase] = useState<'idle' | 'starting' | 'recording' | 'stopping'>('idle')
   const [error, setError] = useState('')
+  const [elapsedSeconds, setElapsedSeconds] = useState(0)
   const recorderRef = useRef<MediaRecorder | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const activeAttempt = useRef<AbortController | null>(null)
@@ -101,6 +104,7 @@ export default function VoiceRecorder({
       }
 
       recorder.start()
+      setElapsedSeconds(0)
       setPhase('recording')
     } catch (cause) {
       if (attempt.signal.aborted) return
@@ -111,6 +115,25 @@ export default function VoiceRecorder({
           : 'Could not start recording. Check your microphone and try again.',
       )
     }
+  }
+
+  useEffect(() => {
+    if (variant !== 'circle' || phase !== 'recording') return
+
+    const startedAt = performance.now()
+    const timer = window.setInterval(() => {
+      setElapsedSeconds(Math.floor((performance.now() - startedAt) / 1000))
+    }, 250)
+
+    return () => window.clearInterval(timer)
+  }, [phase, variant])
+
+  const isRecording = phase === 'recording'
+  const showCircle = variant === 'circle' && (isRecording || !recording)
+  const elapsed = `${Math.floor(elapsedSeconds / 60)}:${String(elapsedSeconds % 60).padStart(2, '0')}`
+  function stopRecording() {
+    setPhase('stopping')
+    recorderRef.current?.stop()
   }
 
   return (
@@ -124,15 +147,32 @@ export default function VoiceRecorder({
 
       {phase === 'idle' && recording && <VoicePlayback recording={recording} />}
 
-      {phase === 'recording' ? (
-        <button
-          className="primary-button"
-          type="button"
-          onClick={() => {
-            setPhase('stopping')
-            recorderRef.current?.stop()
-          }}
-        >
+      {showCircle ? (
+        <div className="voice-record-control">
+          <button
+            className={`voice-record-button${isRecording ? ' is-recording' : ''}`}
+            type="button"
+            aria-label={isRecording ? 'Stop recording' : 'Start recording'}
+            disabled={phase !== 'idle' && !isRecording}
+            onClick={isRecording ? stopRecording : startRecording}
+          >
+            {isRecording ? (
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+                <rect x="9" y="3" width="6" height="12" rx="3" />
+                <path d="M6 11a6 6 0 0 0 12 0M12 17v4" />
+              </svg>
+            )}
+          </button>
+          {phase === 'idle' && <span>Press to start</span>}
+          {isRecording && <span>Stop recording · {elapsed}</span>}
+        </div>
+      ) : isRecording ? (
+        <button className="primary-button" type="button" onClick={stopRecording}>
           Stop recording
         </button>
       ) : (

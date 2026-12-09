@@ -136,7 +136,7 @@ export default function VoiceNoteStep({ initialDraft, onBack, onNext }: VoiceNot
 
         <section aria-labelledby="voice-note-recording-heading">
           <h2 id="voice-note-recording-heading">Voice note</h2>
-          <VoiceRecorder recording={recording} onRecordingChange={setRecording} />
+          <VoiceRecorder variant="circle" recording={recording} onRecordingChange={setRecording} />
         </section>
 
         <button
