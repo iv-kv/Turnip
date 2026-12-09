@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 
 type VoiceRecorderProps = {
   recording: Blob | null
-  onRecordingChange: (recording: Blob | null) => void
+  variant?: 'default' | 'circle'
+  onBusyChange?: (busy: boolean) => void
+  onRecordingChange: (recording: Blob | null, reachedLimit?: boolean) => void
 }
 
 // Plays a recorded Blob. The temporary object URL is set straight on the
@@ -28,12 +30,16 @@ function VoicePlayback({ recording }: { recording: Blob }) {
 export default function VoiceRecorder({
   recording,
   onRecordingChange,
+  variant = 'default',
+  onBusyChange,
 }: VoiceRecorderProps) {
   const [phase, setPhase] = useState<'idle' | 'starting' | 'recording' | 'stopping'>('idle')
   const [error, setError] = useState('')
+  const [elapsedSeconds, setElapsedSeconds] = useState(0)
   const recorderRef = useRef<MediaRecorder | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const activeAttempt = useRef<AbortController | null>(null)
+  const reachedLimit = useRef(false)
 
   useEffect(() => {
     return () => {
@@ -53,9 +59,11 @@ export default function VoiceRecorder({
       return
     }
 
+    reachedLimit.current = false
     const attempt = new AbortController()
     activeAttempt.current = attempt
     setPhase('starting')
+    onBusyChange?.(true)
 
     function releaseMicrophone() {
       attempt.abort()
@@ -64,6 +72,7 @@ export default function VoiceRecorder({
       recorderRef.current = null
       activeAttempt.current = null
       setPhase('idle')
+      onBusyChange?.(false)
     }
 
     try {
@@ -88,7 +97,7 @@ export default function VoiceRecorder({
         const note = new Blob(chunks, { type: recorder.mimeType })
         releaseMicrophone()
         if (note.size > 0) {
-          onRecordingChange(note)
+          onRecordingChange(note, reachedLimit.current)
         } else {
           setError('No audio was captured. Try recording again.')
         }
@@ -101,6 +110,7 @@ export default function VoiceRecorder({
       }
 
       recorder.start()
+      setElapsedSeconds(0)
       setPhase('recording')
     } catch (cause) {
       if (attempt.signal.aborted) return
@@ -111,6 +121,36 @@ export default function VoiceRecorder({
           : 'Could not start recording. Check your microphone and try again.',
       )
     }
+  }
+
+  useEffect(() => {
+    if (variant !== 'circle' || phase !== 'recording') return
+
+    const startedAt = performance.now()
+    const timer = window.setInterval(() => {
+      const seconds = Math.floor((performance.now() - startedAt) / 1000)
+      setElapsedSeconds(Math.min(seconds, 120))
+
+      if (seconds >= 120) {
+        window.clearInterval(timer)
+        const recorder = recorderRef.current
+        if (recorder?.state === 'recording') {
+          reachedLimit.current = true
+          setPhase('stopping')
+          recorder.stop()
+        }
+      }
+    }, 250)
+
+    return () => window.clearInterval(timer)
+  }, [phase, variant])
+
+  const isRecording = phase === 'recording'
+  const showCircle = variant === 'circle' && (isRecording || !recording)
+  const elapsed = `${Math.floor(elapsedSeconds / 60)}:${String(elapsedSeconds % 60).padStart(2, '0')}`
+  function stopRecording() {
+    setPhase('stopping')
+    recorderRef.current?.stop()
   }
 
   return (
@@ -124,15 +164,32 @@ export default function VoiceRecorder({
 
       {phase === 'idle' && recording && <VoicePlayback recording={recording} />}
 
-      {phase === 'recording' ? (
-        <button
-          className="primary-button"
-          type="button"
-          onClick={() => {
-            setPhase('stopping')
-            recorderRef.current?.stop()
-          }}
-        >
+      {showCircle ? (
+        <div className="voice-record-control">
+          <button
+            className={`voice-record-button${isRecording ? ' is-recording' : ''}`}
+            type="button"
+            aria-label={isRecording ? 'Stop recording' : 'Start recording'}
+            disabled={phase !== 'idle' && !isRecording}
+            onClick={isRecording ? stopRecording : startRecording}
+          >
+            {isRecording ? (
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+                <rect x="9" y="3" width="6" height="12" rx="3" />
+                <path d="M6 11a6 6 0 0 0 12 0M12 17v4" />
+              </svg>
+            )}
+          </button>
+          {phase === 'idle' && <span>Press to start</span>}
+          {isRecording && <span>Stop recording · {elapsed}</span>}
+        </div>
+      ) : isRecording ? (
+        <button className="primary-button" type="button" onClick={stopRecording}>
           Stop recording
         </button>
       ) : (

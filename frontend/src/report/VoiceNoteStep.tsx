@@ -44,6 +44,8 @@ export default function VoiceNoteStep({ initialDraft, onBack, onNext }: VoiceNot
     toDateTimeInputValue(initialDraft ? new Date(initialDraft.occurredAt) : new Date()),
   )
   const [recording, setRecording] = useState<Blob | null>(initialDraft?.recording ?? null)
+  const [autoReview, setAutoReview] = useState(false)
+  const [isRecorderBusy, setIsRecorderBusy] = useState(false)
   const headingRef = useRef<HTMLHeadingElement>(null)
 
   // Move keyboard and screen reader focus to the heading when the screen opens.
@@ -55,6 +57,18 @@ export default function VoiceNoteStep({ initialDraft, onBack, onNext }: VoiceNot
   const occurredDate = new Date(occurredAt)
   const hasValidDate = occurredAt !== '' && !Number.isNaN(occurredDate.getTime())
 
+  useEffect(() => {
+    if (!autoReview || !projectId || !source || !trimmedTitle || !hasValidDate || !recording) return
+
+    onNext({
+      projectId,
+      source,
+      title: trimmedTitle,
+      occurredAt: new Date(occurredAt).toISOString(),
+      recording,
+    })
+  }, [autoReview, projectId, source, trimmedTitle, hasValidDate, occurredAt, recording, onNext])
+
   const missing = [
     !projectId && 'a project',
     !source && 'a source',
@@ -62,7 +76,7 @@ export default function VoiceNoteStep({ initialDraft, onBack, onNext }: VoiceNot
     !hasValidDate && 'a date and time',
     !recording && 'a voice recording',
   ].filter(Boolean)
-  const canContinue = missing.length === 0
+  const canContinue = missing.length === 0 && !isRecorderBusy
   const filledFields = [source, trimmedTitle, hasValidDate, recording].filter(Boolean).length
 
   return (
@@ -81,7 +95,7 @@ export default function VoiceNoteStep({ initialDraft, onBack, onNext }: VoiceNot
         className="login-form"
         onSubmit={(event) => {
           event.preventDefault()
-          if (!projectId || !source || !trimmedTitle || !hasValidDate || !recording) return
+          if (!canContinue || !projectId || !source || !trimmedTitle || !hasValidDate || !recording) return
           onNext({
             projectId,
             source,
@@ -136,7 +150,20 @@ export default function VoiceNoteStep({ initialDraft, onBack, onNext }: VoiceNot
 
         <section aria-labelledby="voice-note-recording-heading">
           <h2 id="voice-note-recording-heading">Voice note</h2>
-          <VoiceRecorder recording={recording} onRecordingChange={setRecording} />
+          <VoiceRecorder
+            variant="circle"
+            recording={recording}
+            onBusyChange={setIsRecorderBusy}
+            onRecordingChange={(clip, reachedLimit) => {
+              setRecording(clip)
+              setAutoReview(Boolean(clip && reachedLimit))
+            }}
+          />
+          {autoReview && !canContinue && (
+            <p role="status">
+              Recording stopped at 2:00. Fill in the required fields to continue.
+            </p>
+          )}
         </section>
 
         <button
@@ -150,7 +177,9 @@ export default function VoiceNoteStep({ initialDraft, onBack, onNext }: VoiceNot
 
         {!canContinue && (
           <p id="voice-note-next-hint" className="manual-review-hint">
-            Add {missing.join(', ').replace(/, ([^,]*)$/, ' and $1')} to continue.
+            {isRecorderBusy
+              ? 'Finish recording to review the transcript.'
+              : "Add " + missing.join(', ').replace(/, ([^,]*)$/, ' and $1') + " to continue."}
           </p>
         )}
       </form>
