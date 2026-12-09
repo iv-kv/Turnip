@@ -1,0 +1,3 @@
+# Only for running the tests (pytest), not needed by the API itself.
+pytest==8.3.4
+httpx==0.28.1
