@@ -45,6 +45,7 @@ export default function VoiceNoteStep({ initialDraft, onBack, onNext }: VoiceNot
   )
   const [recording, setRecording] = useState<Blob | null>(initialDraft?.recording ?? null)
   const [autoReview, setAutoReview] = useState(false)
+  const [isRecorderBusy, setIsRecorderBusy] = useState(false)
   const headingRef = useRef<HTMLHeadingElement>(null)
 
   // Move keyboard and screen reader focus to the heading when the screen opens.
@@ -75,7 +76,7 @@ export default function VoiceNoteStep({ initialDraft, onBack, onNext }: VoiceNot
     !hasValidDate && 'a date and time',
     !recording && 'a voice recording',
   ].filter(Boolean)
-  const canContinue = missing.length === 0
+  const canContinue = missing.length === 0 && !isRecorderBusy
   const filledFields = [source, trimmedTitle, hasValidDate, recording].filter(Boolean).length
 
   return (
@@ -94,7 +95,7 @@ export default function VoiceNoteStep({ initialDraft, onBack, onNext }: VoiceNot
         className="login-form"
         onSubmit={(event) => {
           event.preventDefault()
-          if (!projectId || !source || !trimmedTitle || !hasValidDate || !recording) return
+          if (!canContinue || !projectId || !source || !trimmedTitle || !hasValidDate || !recording) return
           onNext({
             projectId,
             source,
@@ -152,6 +153,7 @@ export default function VoiceNoteStep({ initialDraft, onBack, onNext }: VoiceNot
           <VoiceRecorder
             variant="circle"
             recording={recording}
+            onBusyChange={setIsRecorderBusy}
             onRecordingChange={(clip, reachedLimit) => {
               setRecording(clip)
               setAutoReview(Boolean(clip && reachedLimit))
@@ -175,7 +177,9 @@ export default function VoiceNoteStep({ initialDraft, onBack, onNext }: VoiceNot
 
         {!canContinue && (
           <p id="voice-note-next-hint" className="manual-review-hint">
-            Add {missing.join(', ').replace(/, ([^,]*)$/, ' and $1')} to continue.
+            {isRecorderBusy
+              ? 'Finish recording to review the transcript.'
+              : "Add " + missing.join(', ').replace(/, ([^,]*)$/, ' and $1') + " to continue."}
           </p>
         )}
       </form>

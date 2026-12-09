@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 type VoiceRecorderProps = {
   recording: Blob | null
   variant?: 'default' | 'circle'
+  onBusyChange?: (busy: boolean) => void
   onRecordingChange: (recording: Blob | null, reachedLimit?: boolean) => void
 }
 
@@ -30,6 +31,7 @@ export default function VoiceRecorder({
   recording,
   onRecordingChange,
   variant = 'default',
+  onBusyChange,
 }: VoiceRecorderProps) {
   const [phase, setPhase] = useState<'idle' | 'starting' | 'recording' | 'stopping'>('idle')
   const [error, setError] = useState('')
@@ -61,6 +63,7 @@ export default function VoiceRecorder({
     const attempt = new AbortController()
     activeAttempt.current = attempt
     setPhase('starting')
+    onBusyChange?.(true)
 
     function releaseMicrophone() {
       attempt.abort()
@@ -69,6 +72,7 @@ export default function VoiceRecorder({
       recorderRef.current = null
       activeAttempt.current = null
       setPhase('idle')
+      onBusyChange?.(false)
     }
 
     try {
