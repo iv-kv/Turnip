@@ -1,4 +1,4 @@
-// Applying and taking away what the image analysis suggests.
+// Applying and taking away what the analysis of an image or voice note suggests.
 import { describe, expect, it } from 'vitest'
 import type { Suggestion } from '../api'
 import { emptyReportDraft, type ReportDraft } from './reportDraft'
@@ -23,11 +23,8 @@ const suggestion: Suggestion = {
   similar_cases: [],
 }
 
-// As in the image flow: nothing filled in, no cause yet.
-const empty: ReportDraft = {
-  ...emptyReportDraft,
-  action: { ...emptyReportDraft.action, cause: '', causeSuggested: false },
-}
+// Nothing filled in yet, no root cause.
+const empty: ReportDraft = emptyReportDraft
 
 function withOwn(change: { discipline?: 'ARK'; cause?: string }): ReportDraft {
   return {

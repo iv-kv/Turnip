@@ -39,13 +39,6 @@ const imageTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'imag
 const imageAccept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif'
 const maxImageBytes = 10 * 1024 * 1024
 
-// The root cause starts empty: it is filled in once the image is analysed (the voice flow
-// still starts with the placeholder cause from options.ts).
-const initialDraft: ReportDraft = {
-  ...emptyReportDraft,
-  action: { ...emptyReportDraft.action, cause: '', causeSuggested: false },
-}
-
 // Required fields on the image step: image, category, title and date.
 const ownTotal = 4
 
@@ -85,7 +78,7 @@ export default function ImageFlow({ onExit, onFinish }: ImageFlowProps) {
   const [projectId, setProjectId] = useState<number | null>(null)
 
   // The answers on the shared steps, kept here so going back to the image step loses nothing.
-  const [draft, setDraft] = useState<ReportDraft>(initialDraft)
+  const [draft, setDraft] = useState<ReportDraft>(emptyReportDraft)
   // Discipline and phase suggested by the image analysis (empty until an image is analysed).
   const [detailSuggestions, setDetailSuggestions] = useState<DetailSuggestions>({})
 

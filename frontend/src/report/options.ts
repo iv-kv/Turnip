@@ -78,8 +78,8 @@ export const actionStatusOptions: Option<ActionStatus>[] = [
   { value: 'done', label: 'Done' },
 ]
 
-// TEMPORARY PLACEHOLDER: the root cause "suggested" for every case until the knowledge
-// bank / AI exists in the backend. Replace with the suggestion the API returns.
+// TEMPORARY PLACEHOLDER: the root cause suggested when the analysis recognises nothing
+// (see placeholderSuggestion in suggestions.ts).
 // (Placeholder solutions are in solutions.ts, for the report page.)
 export const placeholderCause =
   "A change in one discipline's model was not carried into the other disciplines' models."
@@ -124,10 +124,11 @@ export type CaseAction = {
   actions: FollowUpAction[]
 }
 
-// The root cause starts filled in with the suggestion, so it's easy to notice and keep.
+// The root cause starts empty. The image and voice flow fill it in with the suggestion
+// from the analysis (see suggestions.ts), so it's easy to notice and keep.
 export const emptyCaseAction: CaseAction = {
-  cause: placeholderCause,
-  causeSuggested: true,
+  cause: '',
+  causeSuggested: false,
   causeAnswer: '',
   caseOfficerId: null,
   actions: [],

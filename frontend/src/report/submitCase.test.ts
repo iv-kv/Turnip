@@ -11,8 +11,11 @@ const base = {
   action: emptyCaseAction,
 }
 
+// As after the analysis: the root cause is the (unchanged) suggestion.
+const suggestedCause = { cause: placeholderCause, causeSuggested: true }
+
 function withAction(change: Partial<CaseAction>) {
-  return toCreateInput({ ...base, action: { ...emptyCaseAction, ...change } })
+  return toCreateInput({ ...base, action: { ...emptyCaseAction, ...suggestedCause, ...change } })
 }
 
 describe('toCreateInput', () => {
@@ -34,6 +37,7 @@ describe('toCreateInput', () => {
       },
       action: {
         ...emptyCaseAction,
+        ...suggestedCause,
         causeAnswer: 'yes',
         caseOfficerId: 4,
         actions: [
