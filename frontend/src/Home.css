@@ -167,3 +167,9 @@
   margin-top: 28px;
   padding: 0 28px;
 }
+
+/* "My submitted reports" and "Assigned to me", stacked in the right column. */
+.home-lists {
+  display: grid;
+  gap: 20px;
+}

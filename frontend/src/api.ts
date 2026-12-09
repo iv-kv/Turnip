@@ -1,6 +1,15 @@
 // Small helpers for calling the Turnip API.
 // All URLs start with /api — Vite forwards them to the backend (see vite.config.ts).
 
+import type {
+  ActionStatus,
+  CauseCategory,
+  DesignPhase,
+  Discipline,
+  RiskLevel,
+} from './report/options'
+import type { ReportSource } from './report/sources'
+
 export type UserRole = 'engineer' | 'admin'
 
 export type User = {
@@ -36,9 +45,36 @@ export type Deviation = {
   reporter_id: number
   created_at: string
   attachments: Attachment[]
+
+  // Desktop register. Legacy reports have no case number and null in the rest.
+  case_number: string | null
+  status: CaseStatus
+  source: ReportSource | null
+  occurred_at: string | null
+  discipline: Discipline | null
+  phase: DesignPhase | null
+  probability: RiskLevel | null
+  consequence: RiskLevel | null
+  regulation: string | null
+  cause_category: CauseCategory | null
+  cause_note: string | null
+  solution: string | null
+  case_officer: Person | null
+  actions: DeviationAction[]
 }
 
-type CreateDeviationInput = {
+/** Where a case is in its lifecycle. */
+export type CaseStatus = 'unresolved' | 'assigned' | 'fixed' | 'closed'
+
+export type DeviationAction = {
+  id: number
+  description: string
+  owner: Person | null
+  deadline: string | null // "YYYY-MM-DD"
+  status: ActionStatus
+}
+
+export type CreateDeviationInput = {
   title: string
   project_id: number
   description?: string
@@ -46,6 +82,25 @@ type CreateDeviationInput = {
   location?: string
   latitude?: number
   longitude?: number
+
+  // Desktop register: the backend sets the case number and status.
+  source?: ReportSource
+  occurred_at?: string // ISO 8601 with timezone
+  discipline?: Discipline
+  phase?: DesignPhase
+  probability?: RiskLevel
+  consequence?: RiskLevel
+  regulation?: string
+  cause_category?: CauseCategory
+  cause_note?: string
+  solution?: string
+  case_officer_id?: number
+  actions?: {
+    description: string
+    owner_id: number | null
+    deadline: string | null
+    status: ActionStatus
+  }[]
 }
 
 /** Thrown when the API answers with an error status (4xx/5xx). */
@@ -115,11 +170,16 @@ export function getMe(): Promise<User> {
   return request<User>('/api/auth/me')
 }
 
-export function getDeviations(filter: { reporterId?: number } = {}): Promise<Deviation[]> {
+export function getDeviations(
+  filter: { reporterId?: number; caseOfficerId?: number } = {},
+): Promise<Deviation[]> {
   const params = new URLSearchParams()
 
   if (filter.reporterId !== undefined) {
     params.set('reporter_id', String(filter.reporterId))
+  }
+  if (filter.caseOfficerId !== undefined) {
+    params.set('case_officer_id', String(filter.caseOfficerId))
   }
 
   const query = params.toString()

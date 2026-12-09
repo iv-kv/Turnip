@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import Integer, cast, func, select
+from sqlalchemy import Integer, cast, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.db import get_db
@@ -82,25 +82,30 @@ def load_deviation(db: Session, deviation_id: int) -> Deviation | None:
 def list_deviations(
     project_id: int | None = None,
     reporter_id: int | None = None,
+    case_officer_id: int | None = None,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Deviations, newest first. Filter with ?project_id=1 and/or ?reporter_id=2.
+    """Deviations, newest first. Filter with ?project_id=1, ?reporter_id=2 and/or
+    ?case_officer_id=3.
 
-    Engineers only ever see their own reports; admins see everyone's.
+    Engineers only see cases they reported or are case officer for; admins see all.
     """
-    if user.role != UserRole.ADMIN:
-        reporter_id = user.id
-
     query = (
         select(Deviation)
         .options(*FULL_DEVIATION)
         .order_by(Deviation.created_at.desc(), Deviation.id.desc())
     )
+    if user.role != UserRole.ADMIN:
+        query = query.where(
+            or_(Deviation.reporter_id == user.id, Deviation.case_officer_id == user.id)
+        )
     if project_id is not None:
         query = query.where(Deviation.project_id == project_id)
     if reporter_id is not None:
         query = query.where(Deviation.reporter_id == reporter_id)
+    if case_officer_id is not None:
+        query = query.where(Deviation.case_officer_id == case_officer_id)
     return db.scalars(query).all()
 
 
@@ -110,15 +115,28 @@ def get_deviation(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """One deviation by id. 404 if it doesn't exist or isn't yours (engineers)."""
+    """One deviation by id. 404 if it doesn't exist or the user may not see it."""
     return find_visible_deviation(db, user, deviation_id)
 
 
+def may_see(user: User, deviation: Deviation) -> bool:
+    """Admins see every case; engineers the ones they reported or are case officer for."""
+    return user.role == UserRole.ADMIN or user.id in (
+        deviation.reporter_id,
+        deviation.case_officer_id,
+    )
+
+
+def may_change(user: User, deviation: Deviation) -> bool:
+    """Only the reporter (or an admin) adds or removes attachments."""
+    return user.role == UserRole.ADMIN or deviation.reporter_id == user.id
+
+
 def find_visible_deviation(
-    db: Session, user: User, deviation_id: int, *, lock: bool = False
+    db: Session, user: User, deviation_id: int, *, lock: bool = False, change: bool = False
 ) -> Deviation:
-    """The deviation if this user may see it, else 404. Admins see all,
-    engineers only their own. Also used by the attachments endpoints.
+    """The deviation if this user may see it (change=True: may change it), else 404.
+    Also used by the attachments endpoints.
 
     lock=True holds a row lock until commit, so two uploads at the same time
     can't both slip past the per-deviation attachment limits.
@@ -128,8 +146,7 @@ def find_visible_deviation(
         query = query.with_for_update()
     deviation = db.scalars(query).first()
     # Same 404 for "not yours" as for "doesn't exist": don't reveal other users' ids.
-    if deviation is None or (
-        user.role != UserRole.ADMIN and deviation.reporter_id != user.id
-    ):
+    allowed = may_change if change else may_see
+    if deviation is None or not allowed(user, deviation):
         raise HTTPException(status_code=404, detail="Deviation not found")
     return deviation

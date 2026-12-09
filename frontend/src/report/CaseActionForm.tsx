@@ -19,13 +19,22 @@ type CaseActionFormProps = {
   onChange: (action: CaseAction) => void
   /** Called when everything required is filled in. */
   onSubmit: () => void
+  isSubmitting?: boolean
+  /** Why the last submit failed, shown above the button. */
+  submitError?: string
 }
 
 /**
  * Step "Cause and action", shared by the image and voice flow: the root cause,
  * the chosen solution, the case officer and follow-up actions.
  */
-export default function CaseActionForm({ value, onChange, onSubmit }: CaseActionFormProps) {
+export default function CaseActionForm({
+  value,
+  onChange,
+  onSubmit,
+  isSubmitting = false,
+  submitError = '',
+}: CaseActionFormProps) {
   const people = usePeople()
   // Keys for new actions; continue after any actions already in the list.
   const nextKey = useRef(Math.max(0, ...value.actions.map((item) => item.key)) + 1)
@@ -297,8 +306,14 @@ export default function CaseActionForm({ value, onChange, onSubmit }: CaseAction
           </button>
         </fieldset>
 
-        <button className="primary-button image-flow-next" type="submit">
-          Submit report
+        {submitError && (
+          <p className="image-flow-error" role="alert">
+            {submitError}
+          </p>
+        )}
+
+        <button className="primary-button image-flow-next" type="submit" disabled={isSubmitting}>
+          {isSubmitting ? 'Saving…' : 'Submit report'}
         </button>
       </form>
     </>

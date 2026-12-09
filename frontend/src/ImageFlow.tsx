@@ -2,6 +2,7 @@ import ImageAnnotator from './ImageAnnotator'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import CaseActionForm from './report/CaseActionForm'
 import CaseDetailsForm from './report/CaseDetailsForm'
+import CaseHeader from './report/CaseHeader'
 import CaseSummary from './report/CaseSummary'
 import {
   actionFilled,
@@ -13,11 +14,14 @@ import {
   type CaseDetails,
 } from './report/options'
 import ProjectPicker from './report/ProjectPicker'
+import { toCreateInput, useCaseSubmit } from './report/submitCase'
 import './ImageFlow.css'
 
 type ImageFlowProps = {
-  /** Leaves the flow (back to the screen it was opened from). Nothing is kept. */
+  /** Back from the first step (to the screen it was opened from). Nothing is kept. */
   onExit: () => void
+  /** "Back to home" on the confirmation screen. */
+  onFinish: () => void
 }
 
 type Step = 'image' | 'details' | 'action' | 'done'
@@ -66,9 +70,9 @@ function localNow() {
  * step 3 (action) collects the root cause, the chosen solution, the case officer and
  * follow-up actions; then a confirmation screen.
  * Steps 2 and 3 and the confirmation are shared with the voice flow (see report/).
- * Nothing is sent to the server yet: everything lives in this component's state.
+ * "Submit report" saves the case and uploads the image (report/submitCase.ts).
  */
-export default function ImageFlow({ onExit }: ImageFlowProps) {
+export default function ImageFlow({ onExit, onFinish }: ImageFlowProps) {
   const [step, setStep] = useState<Step>('image')
   const [title, setTitle] = useState('')
   const [occurredAt, setOccurredAt] = useState(localNow)
@@ -88,6 +92,8 @@ export default function ImageFlow({ onExit }: ImageFlowProps) {
   // on purpose: a pre-selected "Medium" tends to be left as it is.
   const [details, setDetails] = useState<CaseDetails>(emptyCaseDetails)
   const [action, setAction] = useState<CaseAction>(emptyCaseAction)
+  const [caseNumber, setCaseNumber] = useState<string | null>(null)
+  const { submit, isSending, error: submitError } = useCaseSubmit()
 
   const headingRef = useRef<HTMLHeadingElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
@@ -162,37 +168,26 @@ export default function ImageFlow({ onExit }: ImageFlowProps) {
     setStep('details')
   }
 
+  async function submitCase() {
+    if (!projectId) return
+    const input = toCreateInput({ projectId, title, occurredAt, details, action })
+    const uploads = image ? [{ file: image, filename: image.name || 'image.jpg' }] : []
+    const saved = await submit(input, uploads)
+    if (saved) {
+      setCaseNumber(saved.case_number)
+      setStep('done')
+    }
+  }
+
   const backTo = previousStep[step]
 
   return (
     <main className="workspace-main image-flow" aria-labelledby="image-flow-title">
-      <div className="image-flow-top">
-        {step !== 'done' ? (
-          <button
-            className="text-button login-back"
-            type="button"
-            onClick={() => (backTo ? setStep(backTo) : onExit())}
-          >
-            <span aria-hidden="true">←</span> Back
-          </button>
-        ) : (
-          <span />
-        )}
-
-        <div className="image-flow-status">
-          <div className="image-flow-case">
-            <span className="image-flow-case-label">Case number</span>
-            {/* TEMPORARY PLACEHOLDER: the real case number (e.g. AVV-2026-0142) must come
-                from the backend, which creates the case when the flow starts. That needs a
-                database change (case number + status columns), postponed until the voice
-                flow is merged. Replace the dots with the number from the API then. */}
-            <span className="image-flow-case-number">
-              AVV-{new Date().getFullYear()}-····
-            </span>
-          </div>
-          <ProgressRing percent={progress} />
-        </div>
-      </div>
+      <CaseHeader
+        onBack={step === 'done' ? undefined : () => (backTo ? setStep(backTo) : onExit())}
+        percent={progress}
+        caseNumber={caseNumber}
+      />
 
       <h1 id="image-flow-title" ref={headingRef} tabIndex={-1}>
         {headings[step]}
@@ -334,45 +329,16 @@ export default function ImageFlow({ onExit }: ImageFlowProps) {
         <CaseActionForm
           value={action}
           onChange={setAction}
-          // TODO: send the whole case to the backend once the case endpoints exist.
-          onSubmit={() => setStep('done')}
+          onSubmit={submitCase}
+          isSubmitting={isSending}
+          submitError={submitError}
         />
       )}
 
       {step === 'done' && (
-        <CaseSummary title={title} details={details} action={action} onExit={onExit} />
+        <CaseSummary title={title} details={details} action={action} onExit={onFinish} />
       )}
     </main>
-  )
-}
-
-/** Circle that fills up as the case gets more complete. */
-export function ProgressRing({ percent }: { percent: number }) {
-  const radius = 22
-  const circumference = 2 * Math.PI * radius
-
-  return (
-    <div
-      className="image-flow-ring"
-      role="progressbar"
-      aria-label="Case progress"
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={percent}
-    >
-      <svg viewBox="0 0 56 56" aria-hidden="true">
-        <circle className="image-flow-ring-track" cx="28" cy="28" r={radius} />
-        <circle
-          className="image-flow-ring-fill"
-          cx="28"
-          cy="28"
-          r={radius}
-          strokeDasharray={circumference}
-          strokeDashoffset={circumference * (1 - percent / 100)}
-        />
-      </svg>
-      <span>{percent}%</span>
-    </div>
   )
 }
 
