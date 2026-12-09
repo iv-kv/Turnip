@@ -1,5 +1,13 @@
 import ImageAnnotator from './ImageAnnotator'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import DetailsStep from './report/DetailsStep'
+import {
+  countFilledDetails,
+  detailFieldCount,
+  emptyDetails,
+  type CaseDetails,
+  type DetailSuggestions,
+} from './report/details'
 import './ImageFlow.css'
 
 type ImageFlowProps = {
@@ -36,10 +44,12 @@ const maxImageBytes = 10 * 1024 * 1024
 // analysis exists in the backend (see pickImage).
 const placeholderTitle = 'Possible design deviation in drawing'
 
-// Options for step 2 (details). Codes follow the role abbreviations in the Turnip intro.
-const disciplines = ['ARK', 'RIB', 'RIV', 'RIE', 'RIBr', 'RIAku', 'RIG', 'Other']
-const phases = ['Concept', 'Preliminary design', 'Detailed design', 'Construction']
-const levels = ['Low', 'Medium', 'High']
+// TEMPORARY PLACEHOLDER: the discipline and design phase "suggested" from every image,
+// shown pre-filled on Add details. Replace with what the image analysis returns.
+const placeholderDetailSuggestions: DetailSuggestions = {
+  discipline: 'RIB',
+  phase: 'Detailed design',
+}
 
 // Step 3 (action). Closed list of main causes, so causes can be compared across projects.
 const causeCategories = [
@@ -104,8 +114,8 @@ function localNow() {
 
 /**
  * Logging a case from an image: a site photo, a screenshot or a marked-up drawing.
- * Step 1 (image) collects title, date and the image; step 2 (details) collects
- * discipline, design phase, severity (probability × consequence), regulation and a note;
+ * Step 1 (image) collects title, date and the image; step 2 (details) is the shared
+ * DetailsStep in report/DetailsStep.tsx, which the voice flow will use too;
  * step 3 (action) collects the root cause, the chosen solution, the case officer and
  * follow-up actions; then a confirmation screen.
  * Nothing is sent to the server yet: everything lives in this component's state.
@@ -124,15 +134,10 @@ export default function ImageFlow({ onExit }: ImageFlowProps) {
   // True while the title is the generated suggestion; false once the user edits it.
   const [titleSuggested, setTitleSuggested] = useState(false)
 
-  // Step 2: details. Severity is probability × consequence, and there's no default on purpose
-  // (a pre-selected "Medium" tends to be left as it is).
-  const [discipline, setDiscipline] = useState('')
-  const [phase, setPhase] = useState('')
-  const [probability, setProbability] = useState('')
-  const [consequence, setConsequence] = useState('')
-  const [regulation, setRegulation] = useState('')
-  const [note, setNote] = useState('')
-  const [riskError, setRiskError] = useState('')
+  // Step 2: details, filled in on the shared DetailsStep and kept here for Back and the summary.
+  const [details, setDetails] = useState<CaseDetails>(emptyDetails)
+  // Discipline and phase suggested by the image analysis (empty until an image is analysed).
+  const [detailSuggestions, setDetailSuggestions] = useState<DetailSuggestions>({})
 
   // Step 3: action. What Turnip wants most: the root cause and the solution.
   const [causeAnswer, setCauseAnswer] = useState<CauseAnswer>('')
@@ -159,21 +164,14 @@ export default function ImageFlow({ onExit }: ImageFlowProps) {
   // The ring counts required fields plus completed steps, so it goes up on "Next"
   // and down again on "Back". Optional fields (regulation, note, follow-up actions)
   // don't count, so the ring can reach 100% without them.
-  const fields = [
-    title.trim(),
-    occurredAt,
-    image,
-    discipline,
-    phase,
-    probability,
-    consequence,
-    causeAnswer,
-    solution,
-    caseOfficer,
-  ]
+  // The details fields are counted by DetailsStep, so they're passed in separately.
+  const fields = [title.trim(), occurredAt, image, causeAnswer, solution, caseOfficer]
   const totalSteps = 3
-  const done = fields.filter(Boolean).length + completedBefore[step]
-  const progress = Math.round((done / (fields.length + totalSteps)) * 100)
+  function progressWith(filledDetailFields: number) {
+    const done = fields.filter(Boolean).length + filledDetailFields + completedBefore[step]
+    return Math.round((done / (fields.length + detailFieldCount + totalSteps)) * 100)
+  }
+  const progress = progressWith(countFilledDetails(details))
 
   // What the case ends up with, for the confirmation screen.
   const rootCause =
@@ -207,14 +205,15 @@ export default function ImageFlow({ onExit }: ImageFlowProps) {
     setIsProcessing(true)
     window.clearTimeout(processingTimer.current)
     // TEMPORARY PLACEHOLDER: pretends to analyse the image for 1.5 seconds and then
-    // fills in a fixed title. Replace with a real call to the backend (image analysis)
-    // once that exists; the title it returns goes into setTitle below.
+    // fills in a fixed title, discipline and phase. Replace with a real call to the backend
+    // (image analysis) once that exists; what it returns goes into the setters below.
     processingTimer.current = window.setTimeout(() => {
       setIsProcessing(false)
       if (!keepOwnTitle) {
         setTitle(placeholderTitle)
         setTitleSuggested(true)
       }
+      setDetailSuggestions(placeholderDetailSuggestions)
     }, 1500)
   }
 
@@ -229,20 +228,18 @@ export default function ImageFlow({ onExit }: ImageFlowProps) {
       setTitle('')
       setTitleSuggested(false)
     }
+    // Same for discipline and phase: clear them only if they are still the suggested values.
+    setDetails((current) => ({
+      ...current,
+      discipline: current.discipline === detailSuggestions.discipline ? '' : current.discipline,
+      phase: current.phase === detailSuggestions.phase ? '' : current.phase,
+    }))
+    setDetailSuggestions({})
   }
 
   function handleNext(event: FormEvent<HTMLFormElement>) {
     event.preventDefault() // the browser already checked that the title is filled in
     setStep('details')
-  }
-
-  function handleDetailsNext(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault() // the browser already checked the dropdowns
-    if (!probability || !consequence) {
-      setRiskError('Choose a square in the risk matrix.')
-      return
-    }
-    setStep('action')
   }
 
   function handleSubmitReport(event: FormEvent<HTMLFormElement>) {
@@ -268,6 +265,25 @@ export default function ImageFlow({ onExit }: ImageFlowProps) {
   }
 
   const backTo = previousStep[step]
+
+  // Step 2 is the shared "Add details" screen; it brings its own header and layout.
+  if (step === 'details') {
+    return (
+      <DetailsStep
+        initialDetails={details}
+        suggestions={detailSuggestions}
+        progress={progressWith}
+        onBack={(current) => {
+          setDetails(current)
+          setStep('image')
+        }}
+        onNext={(chosen) => {
+          setDetails(chosen)
+          setStep('action')
+        }}
+      />
+    )
+  }
 
   return (
     <main className="workspace-main image-flow" aria-labelledby="image-flow-title">
@@ -338,7 +354,7 @@ export default function ImageFlow({ onExit }: ImageFlowProps) {
                   {isProcessing && (
                     <p className="image-flow-processing" role="status">
                       <span className="image-flow-spinner" aria-hidden="true" />
-                      Analysing image and generating a title…
+                      Analysing image and preparing suggestions…
                     </p>
                   )}
                   <div className="image-flow-image-actions">
@@ -423,107 +439,6 @@ export default function ImageFlow({ onExit }: ImageFlowProps) {
               type="submit"
               disabled={isProcessing || isMarkingUp}
             >
-              Next
-            </button>
-          </form>
-        </>
-      )}
-
-      {step === 'details' && (
-        <>
-          <p className="workspace-intro">
-            Tell us where in the project the deviation belongs and how serious it is.
-          </p>
-
-          <form className="image-flow-form" onSubmit={handleDetailsNext}>
-            <div className="login-field">
-              <label htmlFor="image-flow-discipline">Discipline</label>
-              <select
-                id="image-flow-discipline"
-                required
-                value={discipline}
-                onChange={(event) => setDiscipline(event.target.value)}
-              >
-                <option value="" disabled>
-                  Choose discipline
-                </option>
-                {disciplines.map((item) => (
-                  <option key={item}>{item}</option>
-                ))}
-              </select>
-            </div>
-
-            <div className="login-field">
-              <label htmlFor="image-flow-phase">Design phase</label>
-              <select
-                id="image-flow-phase"
-                required
-                value={phase}
-                onChange={(event) => setPhase(event.target.value)}
-              >
-                <option value="" disabled>
-                  Choose phase
-                </option>
-                {phases.map((item) => (
-                  <option key={item}>{item}</option>
-                ))}
-              </select>
-            </div>
-
-            <fieldset className="image-flow-risk">
-              <legend>
-                Risk matrix <span className="image-flow-required" aria-hidden="true">*</span>
-              </legend>
-              <p className="image-flow-hint">
-                Click one square. It sets probability and consequence at the same time.
-              </p>
-
-              <RiskMatrix
-                probability={probability}
-                consequence={consequence}
-                onChoose={(p, c) => {
-                  setProbability(p)
-                  setConsequence(c)
-                  setRiskError('')
-                }}
-              />
-
-              <p className="image-flow-hint">↑ Probability · Consequence →</p>
-
-              {probability && consequence && (
-                <p className="image-flow-risk-chosen" role="status">
-                  Selected: Probability {probability} × Consequence {consequence}
-                </p>
-              )}
-              {riskError && (
-                <p className="image-flow-error" role="alert">
-                  {riskError}
-                </p>
-              )}
-            </fieldset>
-
-            <div className="login-field">
-              <label htmlFor="image-flow-regulation">Regulation deviated from (optional)</label>
-              <input
-                id="image-flow-regulation"
-                type="text"
-                placeholder="e.g. TEK17 §12-9"
-                value={regulation}
-                onChange={(event) => setRegulation(event.target.value)}
-              />
-            </div>
-
-            <div className="login-field">
-              <label htmlFor="image-flow-note">Additional note (optional)</label>
-              <textarea
-                id="image-flow-note"
-                rows={3}
-                value={note}
-                onChange={(event) => setNote(event.target.value)}
-              />
-            </div>
-
-            <button className="primary-button image-flow-next" type="submit">
               Next
             </button>
           </form>
@@ -763,11 +678,11 @@ export default function ImageFlow({ onExit }: ImageFlowProps) {
             <dd>{title}</dd>
             <dt>Discipline</dt>
             <dd>
-              {discipline} · {phase}
+              {details.discipline} · {details.phase}
             </dd>
             <dt>Risk</dt>
             <dd>
-              Probability {probability} × Consequence {consequence}
+              Probability {details.probability} × Consequence {details.consequence}
             </dd>
             <dt>Root cause</dt>
             <dd>{rootCause}</dd>
@@ -839,54 +754,4 @@ function ImagePreview({ file }: { file: File }) {
   }, [file])
 
   return <img ref={imageRef} alt={`Selected image: ${file.name}`} />
-}
-
-/** Score 0–4 from the two levels: low = green, middle = yellow, high = red. */
-function riskColour(probability: string, consequence: string) {
-  const score = levels.indexOf(probability) + levels.indexOf(consequence)
-  return score <= 1 ? 'low' : score === 2 ? 'medium' : 'high'
-}
-
-type RiskMatrixProps = {
-  probability: string
-  consequence: string
-  onChoose: (probability: string, consequence: string) => void
-}
-
-/** 3×3 risk matrix: one click sets probability (rows) and consequence (columns). */
-function RiskMatrix({ probability, consequence, onChoose }: RiskMatrixProps) {
-  const rows = [...levels].reverse() // High at the top, like a normal risk matrix
-
-  return (
-    <div className="risk-matrix">
-      {rows.map((rowLevel) => (
-        <div className="risk-matrix-row" key={rowLevel}>
-          <span className="risk-matrix-label">{rowLevel}</span>
-          {levels.map((colLevel) => {
-            const selected = probability === rowLevel && consequence === colLevel
-            return (
-              <button
-                key={colLevel}
-                type="button"
-                className="risk-matrix-cell"
-                data-risk={riskColour(rowLevel, colLevel)}
-                aria-pressed={selected}
-                aria-label={`Probability ${rowLevel}, consequence ${colLevel}`}
-                onClick={() => onChoose(rowLevel, colLevel)}
-              />
-            )
-          })}
-        </div>
-      ))}
-
-      <div className="risk-matrix-row">
-        <span className="risk-matrix-label" />
-        {levels.map((colLevel) => (
-          <span className="risk-matrix-label risk-matrix-col" key={colLevel}>
-            {colLevel}
-          </span>
-        ))}
-      </div>
-    </div>
-  )
 }
