@@ -650,3 +650,82 @@
 .annotator-actions .primary-button {
   min-width: 160px;
 }
+/* Review and send: compact summary of steps 1 and 2, each section with an "Edit" link. */
+.image-flow-review {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 28px;
+}
+
+.image-flow-review-section {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 16px 20px;
+  border: 1px solid #cbd6c9;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.image-flow-review-thumb img {
+  display: block;
+  width: 96px;
+  height: 72px;
+  object-fit: cover;
+  border: 1px solid #cbd6c9;
+  border-radius: 8px;
+}
+
+.image-flow-review-list {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+  margin: 0;
+}
+
+.image-flow-review-list dt {
+  color: #4e5b53;
+}
+
+.image-flow-review-list dd {
+  margin: 0;
+  color: #1e2822;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* "Is this the cause?" sits right under the root cause field. */
+.image-flow-cause-question {
+  display: grid;
+  gap: 8px;
+  margin-top: -8px;
+}
+
+.image-flow-cause-question .image-flow-hint,
+.image-flow .login-field .image-flow-hint {
+  margin: 0;
+}
+
+/* Category on "Add an image": one-click buttons (same pills as "Is this the cause?"). */
+.image-flow-category {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.image-flow-category legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-weight: 600;
+}
+
+/* While the image is analysed, the category can't be changed yet. */
+.image-flow-category:disabled .image-flow-pill {
+  opacity: .6;
+  cursor: progress;
+}

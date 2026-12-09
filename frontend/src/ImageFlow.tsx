@@ -4,12 +4,30 @@ import CaseActionForm from './report/CaseActionForm'
 import CaseDetailsForm from './report/CaseDetailsForm'
 import CaseHeader from './report/CaseHeader'
 import CaseSummary from './report/CaseSummary'
+import GeneralDetailsForm from './report/GeneralDetailsForm'
 import {
-  actionFilled,
+  categoryLabel,
+  categoryOptions,
+  isDesignCategory,
+  type CaseCategory,
+} from './report/categories'
+import {
+  designRequiredFields,
+  emptyGeneralDetails,
+  generalAsCaseDetails,
+  generalDetailsFilled,
+  generalRequiredFields,
+  type DetailSuggestions,
+  type GeneralDetails,
+} from './report/details'
+import {
+  describeRisk,
   detailsFilled,
+  disciplineOptions,
   emptyCaseAction,
   emptyCaseDetails,
-  sharedRequiredFields,
+  labelOf,
+  phaseOptions,
   type CaseAction,
   type CaseDetails,
 } from './report/options'
@@ -29,8 +47,8 @@ type Step = 'image' | 'details' | 'action' | 'done'
 const headings: Record<Step, string> = {
   image: 'Add an image',
   details: 'Add details',
-  action: 'Cause and action',
-  done: 'Thank you!',
+  action: 'Review and send',
+  done: 'Report sent',
 }
 
 // Where "Back" goes from each step (null = leave the flow).
@@ -53,6 +71,22 @@ const maxImageBytes = 10 * 1024 * 1024
 // analysis exists in the backend (see pickImage).
 const placeholderTitle = 'Possible design deviation in drawing'
 
+// TEMPORARY PLACEHOLDER: the category "suggested" from every image. Replace with what the
+// image analysis returns.
+const placeholderCategory: CaseCategory = 'design'
+
+// TEMPORARY PLACEHOLDER: the discipline and design phase "suggested" from every image,
+// pre-filled on Add details. Replace with what the image analysis returns.
+// The values are the backend codes from options.ts.
+const placeholderDetailSuggestions: DetailSuggestions = {
+  discipline: 'RIB',
+  phase: 'detailed_design',
+}
+
+// Required fields on the action step in this flow: the cause answer and the case officer.
+// (The solution is left out here; it's added later on the report page.)
+const actionRequiredFields = 2
+
 /** The current local time in the format a datetime-local input uses: "2026-12-08T14:05". */
 function localNow() {
   const now = new Date()
@@ -64,13 +98,14 @@ function localNow() {
 }
 
 /**
- * Logging a case from an image: a site photo, a screenshot or a marked-up drawing.
- * Step 1 (image) collects title, date and the image; step 2 (details) collects
- * discipline, design phase, severity (probability × consequence), regulation and a note;
- * step 3 (action) collects the root cause, the chosen solution, the case officer and
- * follow-up actions; then a confirmation screen.
- * Steps 2 and 3 and the confirmation are shared with the voice flow (see report/).
- * "Submit report" saves the case and uploads the image (report/submitCase.ts).
+ * Logging a case from an image: a screenshot of an email, letter or message, a marked-up
+ * drawing or a photo.
+ * Step 1 (image) collects the image, category, project, title and date. The category decides
+ * step 2: design deviations get the shared CaseDetailsForm (with suggested discipline and
+ * phase), all other categories the GeneralDetailsForm. Step 3 shows a short review and the
+ * shared CaseActionForm (root cause, case officer, follow-up actions; the solution is added
+ * later on the report page). Then a confirmation screen.
+ * "Send report" saves the case and uploads the image (report/submitCase.ts).
  */
 export default function ImageFlow({ onExit, onFinish }: ImageFlowProps) {
   const [step, setStep] = useState<Step>('image')
@@ -85,12 +120,21 @@ export default function ImageFlow({ onExit, onFinish }: ImageFlowProps) {
   const [isProcessing, setIsProcessing] = useState(false)
   // True while the title is the generated suggestion; false once the user edits it.
   const [titleSuggested, setTitleSuggested] = useState(false)
-
+  // Category: decides which details step comes next. Suggested after the image analysis.
+  const [category, setCategory] = useState<CaseCategory | ''>('')
+  const [categorySuggested, setCategorySuggested] = useState(false)
   const [projectId, setProjectId] = useState<number | null>(null)
 
-  // Steps 2 and 3, shared with the voice flow (see report/). Severity has no default
-  // on purpose: a pre-selected "Medium" tends to be left as it is.
+  // Step 2: design details (shared with the voice flow) or general details, depending on the
+  // category. Kept separately, so switching category loses nothing; only the details of the
+  // current category are used. Severity has no default on purpose: a pre-selected "Medium"
+  // tends to be left as it is.
   const [details, setDetails] = useState<CaseDetails>(emptyCaseDetails)
+  // Discipline and phase suggested by the image analysis (empty until an image is analysed).
+  const [detailSuggestions, setDetailSuggestions] = useState<DetailSuggestions>({})
+  const [generalDetails, setGeneralDetails] = useState<GeneralDetails>(emptyGeneralDetails)
+
+  // Step 3, shared with the voice flow (see report/).
   const [action, setAction] = useState<CaseAction>(emptyCaseAction)
   const [caseNumber, setCaseNumber] = useState<string | null>(null)
   const { submit, isSending, error: submitError } = useCaseSubmit()
@@ -107,19 +151,33 @@ export default function ImageFlow({ onExit, onFinish }: ImageFlowProps) {
   // Stop a running analysis if the user leaves the flow.
   useEffect(() => () => window.clearTimeout(processingTimer.current), [])
 
+  // Design until a category is chosen.
+  const isDesign = category === '' || isDesignCategory(category)
+  // The details that are saved: the design details, or the general details in the same shape.
+  const caseDetails = isDesign ? details : generalAsCaseDetails(generalDetails)
+
   // The ring counts required fields plus completed steps, so it goes up on "Next"
   // and down again on "Back". Optional fields (regulation, note, follow-up actions)
   // don't count, so the ring can reach 100% without them.
-  const ownFields = [title.trim(), occurredAt, image]
+  const ownFields = [title.trim(), occurredAt, image, category]
   const totalSteps = 3
   const done =
     ownFields.filter(Boolean).length +
-    detailsFilled(details) +
-    actionFilled(action) +
+    (isDesign ? detailsFilled(details) : generalDetailsFilled(generalDetails)) +
+    [action.causeAnswer, action.caseOfficerId].filter(Boolean).length +
     completedBefore[step]
   const progress = Math.round(
-    (done / (ownFields.length + sharedRequiredFields + totalSteps)) * 100,
+    (done /
+      (ownFields.length +
+        (isDesign ? designRequiredFields : generalRequiredFields) +
+        actionRequiredFields +
+        totalSteps)) *
+      100,
   )
+
+  const occurredAtText = occurredAt
+    ? new Date(occurredAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+    : ''
 
   function pickImage(input: HTMLInputElement) {
     const file = input.files?.[0]
@@ -136,17 +194,30 @@ export default function ImageFlow({ onExit, onFinish }: ImageFlowProps) {
 
     // Keep a title the user typed themselves; otherwise suggest one from the image.
     const keepOwnTitle = title.trim() !== '' && !titleSuggested
+    // Same for the category: a category the user chose themselves stays.
+    const keepOwnCategory = category !== '' && !categorySuggested
     setIsProcessing(true)
     window.clearTimeout(processingTimer.current)
-    // TEMPORARY PLACEHOLDER: pretends to analyse the image for 1.5 seconds and then
-    // fills in a fixed title. Replace with a real call to the backend (image analysis)
-    // once that exists; the title it returns goes into setTitle below.
+    // TEMPORARY PLACEHOLDER: pretends to analyse the image for 1.5 seconds and then fills in
+    // a fixed category, title, discipline and phase. Replace with a real call to the backend
+    // (image analysis) once that exists; what it returns goes into the setters below.
     processingTimer.current = window.setTimeout(() => {
       setIsProcessing(false)
       if (!keepOwnTitle) {
         setTitle(placeholderTitle)
         setTitleSuggested(true)
       }
+      if (!keepOwnCategory) {
+        setCategory(placeholderCategory)
+        setCategorySuggested(true)
+      }
+      // Pre-fill discipline and phase, but only where the user hasn't chosen anything yet.
+      setDetailSuggestions(placeholderDetailSuggestions)
+      setDetails((current) => ({
+        ...current,
+        discipline: current.discipline || placeholderDetailSuggestions.discipline || '',
+        phase: current.phase || placeholderDetailSuggestions.phase || '',
+      }))
     }, 1500)
   }
 
@@ -161,16 +232,42 @@ export default function ImageFlow({ onExit, onFinish }: ImageFlowProps) {
       setTitle('')
       setTitleSuggested(false)
     }
+    if (categorySuggested) {
+      setCategory('')
+      setCategorySuggested(false)
+    }
+    // Same for discipline and phase: clear them only if they are still the suggested values.
+    setDetails((current) => ({
+      ...current,
+      discipline: current.discipline === detailSuggestions.discipline ? '' : current.discipline,
+      phase: current.phase === detailSuggestions.phase ? '' : current.phase,
+    }))
+    setDetailSuggestions({})
   }
 
   function handleNext(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault() // the browser already checked that the title is filled in
+    event.preventDefault() // the browser already checked the category, title and project
     setStep('details')
   }
 
   async function submitCase() {
     if (!projectId) return
-    const input = toCreateInput({ projectId, title, occurredAt, details, action })
+    // The backend has no category field yet, so non-design categories are saved in the note.
+    // TODO: send the category as its own field once the backend has a column for it.
+    const notes = isDesign
+      ? []
+      : [
+          `Category: ${categoryLabel(category)}`,
+          generalDetails.involved.trim() ? `Involved: ${generalDetails.involved.trim()}` : '',
+        ]
+    const input = toCreateInput({
+      projectId,
+      title,
+      occurredAt,
+      notes,
+      details: caseDetails,
+      action,
+    })
     const uploads = image ? [{ file: image, filename: image.name || 'image.jpg' }] : []
     const saved = await submit(input, uploads)
     if (saved) {
@@ -196,7 +293,7 @@ export default function ImageFlow({ onExit, onFinish }: ImageFlowProps) {
       {step === 'image' && (
         <>
           <p className="workspace-intro">
-            Start from a site photo, a screenshot or a marked-up drawing.
+            Add an image of the issue. Turnip suggests the category, title and details for you.
           </p>
 
           <form className="image-flow-form" onSubmit={handleNext}>
@@ -228,7 +325,7 @@ export default function ImageFlow({ onExit, onFinish }: ImageFlowProps) {
                   {isProcessing && (
                     <p className="image-flow-processing" role="status">
                       <span className="image-flow-spinner" aria-hidden="true" />
-                      Analysing image and generating a title…
+                      Analysing image and preparing suggestions…
                     </p>
                   )}
                   <div className="image-flow-image-actions">
@@ -238,7 +335,7 @@ export default function ImageFlow({ onExit, onFinish }: ImageFlowProps) {
                       disabled={isProcessing}
                       onClick={() => setIsMarkingUp(true)}
                     >
-                      ✏️ {originalImage ? 'Add more markings' : 'Add markings'}
+                      {originalImage ? 'Add more markings' : 'Add markings'}
                     </button>
                     {originalImage && (
                       <button
@@ -265,7 +362,7 @@ export default function ImageFlow({ onExit, onFinish }: ImageFlowProps) {
                 >
                   <span className="workspace-card-copy">
                     <strong>Choose a file or screenshot</strong>
-                    <span>For example a marked-up drawing from Bluebeam.</span>
+                    <span>For example an email, a letter, a message or a marked-up drawing.</span>
                   </span>
                   <span aria-hidden="true">→</span>
                 </button>
@@ -276,6 +373,32 @@ export default function ImageFlow({ onExit, onFinish }: ImageFlowProps) {
                   {imageError}
                 </p>
               )}
+            </fieldset>
+
+            {/* Category: decides which details step comes next. Suggested from the image. */}
+            <fieldset className="image-flow-category" disabled={isProcessing}>
+              <legend>
+                Category
+                {categorySuggested && <span className="image-flow-suggested">Suggested</span>}
+              </legend>
+              <div className="image-flow-pills">
+                {categoryOptions.map((option) => (
+                  <label className="image-flow-pill" key={option.value}>
+                    <input
+                      type="radio"
+                      name="image-flow-category"
+                      value={option.value}
+                      required
+                      checked={category === option.value}
+                      onChange={() => {
+                        setCategory(option.value)
+                        setCategorySuggested(false) // chosen: it's the user's own choice now
+                      }}
+                    />
+                    <span>{option.label}</span>
+                  </label>
+                ))}
+              </div>
             </fieldset>
 
             <div className="login-field">
@@ -321,22 +444,111 @@ export default function ImageFlow({ onExit, onFinish }: ImageFlowProps) {
         </>
       )}
 
-      {step === 'details' && (
-        <CaseDetailsForm value={details} onChange={setDetails} onNext={() => setStep('action')} />
-      )}
-
-      {step === 'action' && (
-        <CaseActionForm
-          value={action}
-          onChange={setAction}
-          onSubmit={submitCase}
-          isSubmitting={isSending}
-          submitError={submitError}
+      {step === 'details' && isDesign && (
+        <CaseDetailsForm
+          value={details}
+          onChange={setDetails}
+          suggestions={detailSuggestions}
+          onNext={() => setStep('action')}
         />
       )}
 
+      {step === 'details' && !isDesign && (
+        <GeneralDetailsForm
+          value={generalDetails}
+          onChange={setGeneralDetails}
+          onNext={() => setStep('action')}
+        />
+      )}
+
+      {step === 'action' && (
+        <>
+          {/* Compact summary of steps 1 and 2, each with a link back to change it. */}
+          <section className="image-flow-review" aria-label="Your report">
+            <div className="image-flow-review-section">
+              {image && (
+                <div className="image-flow-review-thumb">
+                  <ImagePreview file={image} />
+                </div>
+              )}
+              <dl className="image-flow-review-list">
+                <dt>Category</dt>
+                <dd>{categoryLabel(category)}</dd>
+                <dt>Title</dt>
+                <dd>{title}</dd>
+                <dt>Date and time</dt>
+                <dd>{occurredAtText}</dd>
+              </dl>
+              <button
+                className="text-button"
+                type="button"
+                aria-label="Edit image, category, title and date"
+                onClick={() => setStep('image')}
+              >
+                Edit
+              </button>
+            </div>
+
+            <div className="image-flow-review-section">
+              <dl className="image-flow-review-list">
+                {isDesign && (
+                  <>
+                    <dt>Discipline</dt>
+                    <dd>
+                      {labelOf(disciplineOptions, details.discipline)} ·{' '}
+                      {labelOf(phaseOptions, details.phase)}
+                    </dd>
+                  </>
+                )}
+                {!isDesign && generalDetails.involved.trim() && (
+                  <>
+                    <dt>Involved</dt>
+                    <dd>{generalDetails.involved}</dd>
+                  </>
+                )}
+                {caseDetails.probability && caseDetails.consequence && (
+                  <>
+                    <dt>Risk</dt>
+                    <dd>{describeRisk(caseDetails.probability, caseDetails.consequence)}</dd>
+                  </>
+                )}
+                {isDesign && details.regulation.trim() && (
+                  <>
+                    <dt>Regulation</dt>
+                    <dd>{details.regulation}</dd>
+                  </>
+                )}
+                {caseDetails.note.trim() && (
+                  <>
+                    <dt>Note</dt>
+                    <dd>{caseDetails.note}</dd>
+                  </>
+                )}
+              </dl>
+              <button
+                className="text-button"
+                type="button"
+                aria-label="Edit details"
+                onClick={() => setStep('details')}
+              >
+                Edit
+              </button>
+            </div>
+          </section>
+
+          <CaseActionForm
+            value={action}
+            onChange={setAction}
+            onSubmit={submitCase}
+            isSubmitting={isSending}
+            submitError={submitError}
+            showSolution={false}
+          />
+        </>
+      )}
+
       {step === 'done' && (
-        <CaseSummary title={title} details={details} action={action} onExit={onFinish} />
+        <CaseSummary title={title} details={caseDetails} action={action} onExit={onFinish} />
       )}
     </main>
   )

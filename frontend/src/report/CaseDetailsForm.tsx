@@ -1,13 +1,13 @@
 import { useState, type FormEvent } from 'react'
+import RiskMatrix from './RiskMatrix'
+import type { DetailSuggestions } from './details'
 import {
   describeRisk,
   disciplineOptions,
   phaseOptions,
-  riskLevels,
   type CaseDetails,
   type Discipline,
   type DesignPhase,
-  type RiskLevel,
 } from './options'
 import '../ImageFlow.css'
 
@@ -16,14 +16,25 @@ type CaseDetailsFormProps = {
   onChange: (details: CaseDetails) => void
   /** Called when everything required is filled in. */
   onNext: () => void
+  /** Discipline and phase suggested by the system (e.g. image analysis). A field shows
+   * "Suggested" while it still has the suggested value. The flow pre-fills the values. */
+  suggestions?: DetailSuggestions
 }
 
 /**
  * Step "Add details", shared by the image and voice flow: discipline, design phase,
  * severity (probability × consequence), regulation and a note.
  */
-export default function CaseDetailsForm({ value, onChange, onNext }: CaseDetailsFormProps) {
+export default function CaseDetailsForm({
+  value,
+  onChange,
+  onNext,
+  suggestions = {},
+}: CaseDetailsFormProps) {
   const [riskError, setRiskError] = useState('')
+  const disciplineSuggested =
+    Boolean(suggestions.discipline) && value.discipline === suggestions.discipline
+  const phaseSuggested = Boolean(suggestions.phase) && value.phase === suggestions.phase
 
   function update(change: Partial<CaseDetails>) {
     onChange({ ...value, ...change })
@@ -46,7 +57,10 @@ export default function CaseDetailsForm({ value, onChange, onNext }: CaseDetails
 
       <form className="image-flow-form" onSubmit={handleSubmit}>
         <div className="login-field">
-          <label htmlFor="case-discipline">Discipline</label>
+          <label htmlFor="case-discipline">
+            Discipline
+            {disciplineSuggested && <span className="image-flow-suggested">Suggested</span>}
+          </label>
           <select
             id="case-discipline"
             required
@@ -65,7 +79,10 @@ export default function CaseDetailsForm({ value, onChange, onNext }: CaseDetails
         </div>
 
         <div className="login-field">
-          <label htmlFor="case-phase">Design phase</label>
+          <label htmlFor="case-phase">
+            Design phase
+            {phaseSuggested && <span className="image-flow-suggested">Suggested</span>}
+          </label>
           <select
             id="case-phase"
             required
@@ -142,55 +159,5 @@ export default function CaseDetailsForm({ value, onChange, onNext }: CaseDetails
         </button>
       </form>
     </>
-  )
-}
-
-/** Score 2–6 from the two levels: low = green, middle = yellow, high = red. */
-function riskColour(probability: RiskLevel, consequence: RiskLevel) {
-  const score = probability + consequence
-  return score <= 3 ? 'low' : score === 4 ? 'medium' : 'high'
-}
-
-type RiskMatrixProps = {
-  probability: RiskLevel | null
-  consequence: RiskLevel | null
-  onChoose: (probability: RiskLevel, consequence: RiskLevel) => void
-}
-
-/** 3×3 risk matrix: one click sets probability (rows) and consequence (columns). */
-function RiskMatrix({ probability, consequence, onChoose }: RiskMatrixProps) {
-  const rows = [...riskLevels].reverse() // High at the top, like a normal risk matrix
-
-  return (
-    <div className="risk-matrix">
-      {rows.map((row) => (
-        <div className="risk-matrix-row" key={row.value}>
-          <span className="risk-matrix-label">{row.label}</span>
-          {riskLevels.map((col) => {
-            const selected = probability === row.value && consequence === col.value
-            return (
-              <button
-                key={col.value}
-                type="button"
-                className="risk-matrix-cell"
-                data-risk={riskColour(row.value, col.value)}
-                aria-pressed={selected}
-                aria-label={`Probability ${row.label}, consequence ${col.label}`}
-                onClick={() => onChoose(row.value, col.value)}
-              />
-            )
-          })}
-        </div>
-      ))}
-
-      <div className="risk-matrix-row">
-        <span className="risk-matrix-label" />
-        {riskLevels.map((col) => (
-          <span className="risk-matrix-label risk-matrix-col" key={col.value}>
-            {col.label}
-          </span>
-        ))}
-      </div>
-    </div>
   )
 }

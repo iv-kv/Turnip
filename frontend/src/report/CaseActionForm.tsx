@@ -22,6 +22,9 @@ type CaseActionFormProps = {
   isSubmitting?: boolean
   /** Why the last submit failed, shown above the button. */
   submitError?: string
+  /** Show the "Solution" question. The image flow leaves it out: the solution is added
+   * later, on the report page, when it is known. */
+  showSolution?: boolean
 }
 
 /**
@@ -34,6 +37,7 @@ export default function CaseActionForm({
   onSubmit,
   isSubmitting = false,
   submitError = '',
+  showSolution = true,
 }: CaseActionFormProps) {
   const people = usePeople()
   // Keys for new actions; continue after any actions already in the list.
@@ -80,7 +84,9 @@ export default function CaseActionForm({
   return (
     <>
       <p className="workspace-intro">
-        Confirm the root cause and choose how the deviation will be solved.
+        {showSolution
+          ? 'Confirm the root cause and choose how the deviation will be solved.'
+          : 'Confirm the root cause and choose who will follow up the deviation.'}
       </p>
 
       <form className="image-flow-form" onSubmit={handleSubmit}>
@@ -151,62 +157,64 @@ export default function CaseActionForm({
         </fieldset>
 
         {/* 2. Solution: pick a suggestion from similar cases, or write your own. */}
-        <fieldset className="image-flow-group">
-          <legend>
-            Solution <span className="image-flow-required" aria-hidden="true">*</span>
-          </legend>
-          <p className="image-flow-hint">
-            Suggestions from similar deviations. Choose the one you will try.
-          </p>
+        {showSolution && (
+          <fieldset className="image-flow-group">
+            <legend>
+              Solution <span className="image-flow-required" aria-hidden="true">*</span>
+            </legend>
+            <p className="image-flow-hint">
+              Suggestions from similar deviations. Choose the one you will try.
+            </p>
 
-          <div className="image-flow-options">
-            {placeholderSolutions.map((item) => (
-              <label className="image-flow-option" key={item.id}>
+            <div className="image-flow-options">
+              {placeholderSolutions.map((item) => (
+                <label className="image-flow-option" key={item.id}>
+                  <input
+                    type="radio"
+                    name="case-solution"
+                    value={item.id}
+                    required
+                    checked={value.solution === item.id}
+                    onChange={() => update({ solution: item.id })}
+                  />
+                  <span className="image-flow-option-copy">
+                    <strong>{item.title}</strong>
+                    <span>{item.detail}</span>
+                  </span>
+                </label>
+              ))}
+
+              <label className="image-flow-option">
                 <input
                   type="radio"
                   name="case-solution"
-                  value={item.id}
+                  value="own"
                   required
-                  checked={value.solution === item.id}
-                  onChange={() => update({ solution: item.id })}
+                  checked={value.solution === 'own'}
+                  onChange={() => update({ solution: 'own' })}
                 />
                 <span className="image-flow-option-copy">
-                  <strong>{item.title}</strong>
-                  <span>{item.detail}</span>
+                  <strong>None of these</strong>
+                  <span>Describe your own solution.</span>
                 </span>
               </label>
-            ))}
-
-            <label className="image-flow-option">
-              <input
-                type="radio"
-                name="case-solution"
-                value="own"
-                required
-                checked={value.solution === 'own'}
-                onChange={() => update({ solution: 'own' })}
-              />
-              <span className="image-flow-option-copy">
-                <strong>None of these</strong>
-                <span>Describe your own solution.</span>
-              </span>
-            </label>
-          </div>
-
-          {value.solution === 'own' && (
-            <div className="login-field">
-              <label htmlFor="case-own-solution">Your solution</label>
-              <textarea
-                id="case-own-solution"
-                rows={3}
-                required
-                maxLength={500}
-                value={value.ownSolution}
-                onChange={(event) => update({ ownSolution: event.target.value })}
-              />
             </div>
-          )}
-        </fieldset>
+
+            {value.solution === 'own' && (
+              <div className="login-field">
+                <label htmlFor="case-own-solution">Your solution</label>
+                <textarea
+                  id="case-own-solution"
+                  rows={3}
+                  required
+                  maxLength={500}
+                  value={value.ownSolution}
+                  onChange={(event) => update({ ownSolution: event.target.value })}
+                />
+              </div>
+            )}
+          </fieldset>
+        )}
 
         {/* 3. Case officer: who follows the case up. */}
         <div className="login-field">
