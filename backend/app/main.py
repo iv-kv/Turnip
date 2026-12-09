@@ -10,6 +10,7 @@ from app import storage
 from app.config import settings
 from app.db import SessionLocal, get_db
 from app.routers import (
+    analysis,
     attachments,
     auth,
     dev,
@@ -60,6 +61,7 @@ app.include_router(deviations.router)
 app.include_router(attachments.router)
 app.include_router(site_spots.router)
 app.include_router(transcriptions.router)
+app.include_router(analysis.router)
 if settings.seed_demo_data:
     app.include_router(dev.router)
 
@@ -70,7 +72,7 @@ async def limit_upload_size(request: Request, call_next):
     body is read: otherwise the server would first receive the whole file."""
     if request.method == "POST" and (
         request.url.path.endswith("/attachments")
-        or request.url.path == "/api/transcriptions"
+        or request.url.path in ("/api/transcriptions", "/api/analysis/image")
     ):
         length = request.headers.get("content-length")
         if length is None or not length.isdigit():

@@ -33,6 +33,7 @@ from app.db import SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Project, User, UserRole  # noqa: E402
 from app.security import hash_password  # noqa: E402
+from app.seed import DEMO_PROJECTS, DEMO_USERS  # noqa: E402
 
 # Password of every user the tests create. A test value only.
 TEST_PASSWORD = "test-password"
@@ -97,6 +98,17 @@ def project(db) -> Project:
     db.add(project)
     db.commit()
     return project
+
+
+@pytest.fixture
+def demo_database(db):
+    """The demo projects and two demo engineers, as on a seeded database."""
+    db.add_all(Project(name=name) for name in DEMO_PROJECTS)
+    db.add_all(
+        User(name=name, email=email, role=role, password_hash=hash_password("x"))
+        for name, email, role in DEMO_USERS[:3]  # the admin and two engineers
+    )
+    db.commit()
 
 
 @pytest.fixture
