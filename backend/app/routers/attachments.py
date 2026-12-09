@@ -17,8 +17,8 @@ from sqlalchemy.orm import Session
 from app import storage
 from app.db import get_db
 from app.deps import get_current_user
-from app.models import Attachment, AttachmentKind, User, UserRole
-from app.routers.deviations import find_visible_deviation
+from app.models import Attachment, AttachmentKind, User
+from app.routers.deviations import find_visible_deviation, may_change, may_see
 from app.schemas import AttachmentRead
 
 logger = logging.getLogger("uvicorn.error")
@@ -124,7 +124,7 @@ def upload_attachment(
         data.seek(0)
 
         # Lock the deviation row until commit, so parallel uploads can't exceed the limits.
-        deviation = find_visible_deviation(db, user, deviation_id, lock=True)
+        deviation = find_visible_deviation(db, user, deviation_id, lock=True, change=True)
         existing = db.scalar(
             select(func.count())
             .select_from(Attachment)
@@ -161,12 +161,14 @@ def upload_attachment(
     return attachment
 
 
-def find_visible_attachment(db: Session, user: User, attachment_id: int) -> Attachment:
-    """The attachment if this user may see its deviation, else 404."""
+def find_visible_attachment(
+    db: Session, user: User, attachment_id: int, *, change: bool = False
+) -> Attachment:
+    """The attachment if this user may see its deviation (change=True: may change it),
+    else 404."""
     attachment = db.get(Attachment, attachment_id)
-    if attachment is None or (
-        user.role != UserRole.ADMIN and attachment.deviation.reporter_id != user.id
-    ):
+    allowed = may_change if change else may_see
+    if attachment is None or not allowed(user, attachment.deviation):
         raise HTTPException(status_code=404, detail="Attachment not found")
     return attachment
 
@@ -226,7 +228,7 @@ def delete_attachment(
     db: Session = Depends(get_db),
 ):
     """Remove a photo or voice note from a deviation (the reporter, or an admin)."""
-    attachment = find_visible_attachment(db, user, attachment_id)
+    attachment = find_visible_attachment(db, user, attachment_id, change=True)
     key = attachment.storage_key
 
     # Row first: if deleting the file then fails, we only leave an unused file

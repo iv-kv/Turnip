@@ -15,6 +15,9 @@ DEMO_USERS = [
     ("Lars Johansen", "lars@turnip.test", UserRole.ENGINEER),
     ("Sofie Larsen", "sofie@turnip.test", UserRole.ENGINEER),
     ("Emil Olsen", "emil@turnip.test", UserRole.ENGINEER),
+    # Case officers the image flow showed as examples before it used real users.
+    ("Aleksandra Høye", "aleksandra@turnip.test", UserRole.ENGINEER),
+    ("Markus Lindqvist", "markus@turnip.test", UserRole.ENGINEER),
 ]
 
 # (title, latitude, longitude, project name, reporter email) — points near each site.
@@ -74,6 +77,29 @@ def seed_demo_data(db: Session) -> bool:
     )
     db.commit()
     return True
+
+
+def seed_missing_demo_users(db: Session) -> int:
+    """Add demo users added to DEMO_USERS after the database was first seeded.
+
+    Only on a seeded database (it has the demo projects), so a real one stays untouched.
+    Returns how many users it added.
+    """
+    if not db.scalar(select(exists().where(Project.name.in_(DEMO_PROJECTS)))):
+        return 0
+
+    existing = set(db.scalars(select(User.email)))
+    missing = [user for user in DEMO_USERS if user[1] not in existing]
+    if not missing:
+        return 0
+
+    password_hash = hash_password(settings.demo_user_password)
+    db.add_all(
+        User(name=name, email=email, role=role, password_hash=password_hash)
+        for name, email, role in missing
+    )
+    db.commit()
+    return len(missing)
 
 
 def seed_demo_site_spots(db: Session) -> int:
