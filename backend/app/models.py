@@ -120,6 +120,7 @@ class Deviation(Base):
     title: Mapped[str] = mapped_column(String(200))
     # Optional: what happened, in the reporter's words (or NULL when they sent a voice note).
     description: Mapped[str | None] = mapped_column(String(2000))
+    additional_note: Mapped[str | None] = mapped_column(String(2000))
     # Optional: where on site, as text the user typed or picked, e.g. "Building A, 3rd floor".
     # Not the GPS point: that's latitude/longitude below.
     location: Mapped[str | None] = mapped_column(String(200))

@@ -49,6 +49,7 @@ class DeviationCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     # Optional text fields. Blank ("" or only spaces) is stored as null.
     description: str | None = Field(default=None, max_length=2000)
+    additional_note: str | None = Field(default=None, max_length=2000)
     location: str | None = Field(default=None, max_length=200)  # e.g. "Building A, 3rd floor"
     # Optional GPS point: send both or neither.
     latitude: float | None = Field(default=None, ge=-90, le=90)
@@ -63,7 +64,7 @@ class DeviationCreate(BaseModel):
             raise ValueError("Title must not be blank")
         return value
 
-    @field_validator("description", "location")
+    @field_validator("description", "additional_note", "location")
     @classmethod
     def blank_to_none(cls, value: str | None) -> str | None:
         if value is None:
@@ -101,6 +102,7 @@ class DeviationRead(BaseModel):
     id: int
     title: str
     description: str | None
+    additional_note: str | None = None
     location: str | None
     latitude: float | None
     longitude: float | None

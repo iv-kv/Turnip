@@ -28,6 +28,7 @@ export type Deviation = {
   id: number
   title: string
   description: string | null
+  additional_note?: string | null
   location: string | null // where on site, as text (GPS is latitude/longitude)
   latitude: number | null
   longitude: number | null
@@ -41,6 +42,7 @@ type CreateDeviationInput = {
   title: string
   project_id: number
   description?: string
+  additional_note?: string
   location?: string
   latitude?: number
   longitude?: number
@@ -140,6 +142,19 @@ export function uploadDeviationAttachment(
   form.append('file', file, filename)
 
   return request<Attachment>(`/api/deviations/${deviationId}/attachments`, {
+    method: 'POST',
+    body: form,
+  })
+}
+
+export function transcribeVoiceNote(
+  file: Blob,
+  filename: string,
+): Promise<{ text: string }> {
+  const form = new FormData()
+  form.append('file', file, filename)
+
+  return request<{ text: string }>('/api/transcriptions', {
     method: 'POST',
     body: form,
   })

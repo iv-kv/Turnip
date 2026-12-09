@@ -1,0 +1,16 @@
+/* Small spacing fixes for the voice report screens. Builds on ManualReport.css. */
+
+/* The summary box has no margin below it, so give the form some space. */
+.voice-report .manual-report-summary + .login-form {
+  margin-top: 24px;
+}
+
+/* The transcript box and its status and error messages sit together as one form item,
+   so the empty message areas take no space when nothing is shown. */
+.voice-transcript-field p {
+  margin: 8px 0 0;
+}
+
+.voice-transcript-field p:empty {
+  margin: 0;
+}
