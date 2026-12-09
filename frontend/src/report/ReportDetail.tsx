@@ -14,6 +14,8 @@ type ReportDetailProps = {
   report: Deviation
   /** Name of the report's project, if the projects are loaded. */
   projectName?: string
+  /** Status chip shown next to the title (same text and colour as in the lists). */
+  statusChip?: { label: string; tone: string }
   /** Text of the Back button ("Back to home" / "Back to all reports"). */
   backLabel: string
   onBack: () => void
@@ -25,8 +27,8 @@ type ReportDetailProps = {
 
 /**
  * One submitted report. Every field is shown only when the report has a value for it,
- * so fields the backend doesn't return yet (discipline, root cause, solution, …) simply
- * stay hidden, and appear by themselves once the API sends them.
+ * so legacy reports (which have no case number, discipline, cause, …) only show what
+ * they have, and new fields appear by themselves once the API sends them.
  *
  * The solution is added here, after the report is submitted: the reporter often
  * doesn't know yet how the deviation will be solved when reporting it.
@@ -34,6 +36,7 @@ type ReportDetailProps = {
 export default function ReportDetail({
   report,
   projectName,
+  statusChip,
   backLabel,
   onBack,
   onSaveSolution,
@@ -50,6 +53,9 @@ export default function ReportDetail({
     report.probability && report.consequence
       ? `Probability ${report.probability} × Consequence ${report.consequence}`
       : null
+
+  // Main cause from the closed list, plus the reporter's own words if they added any.
+  const rootCause = [report.cause_category, report.cause_note].filter(Boolean).join(': ')
 
   function startAddingSolution() {
     // When updating, start from the current solution as the user's own text.
@@ -80,9 +86,11 @@ export default function ReportDetail({
         <h1 id="report-title" ref={headingRef} tabIndex={-1}>
           {report.title}
         </h1>
-        <span className="solution-status" data-status="sent">
-          {report.solution ? 'Solution added' : 'Submitted'}
-        </span>
+        {statusChip && (
+          <span className="solution-status" data-status={statusChip.tone}>
+            {statusChip.label}
+          </span>
+        )}
       </div>
 
       <p className="workspace-intro">
@@ -135,18 +143,40 @@ export default function ReportDetail({
 
       <DetailSection title="Classification">
         <Field label="Discipline">{report.discipline}</Field>
-        <Field label="Design phase">{report.design_phase}</Field>
+        <Field label="Design phase">{report.phase}</Field>
         <Field label="Risk">{risk}</Field>
         <Field label="Regulation">{report.regulation}</Field>
       </DetailSection>
 
+      {report.actions.length > 0 && (
+        <section className="report-detail-section" aria-labelledby="report-actions-title">
+          <h2 id="report-actions-title">Follow-up actions</h2>
+          <ul className="report-detail-actions">
+            {report.actions.map((action) => (
+              <li key={action.id}>
+                <strong>{action.description}</strong>
+                <span>
+                  {[
+                    action.owner?.name,
+                    action.deadline && `Due ${formatDate(action.deadline)}`,
+                    action.status,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section className="report-detail-section" aria-labelledby="report-solution-title">
         <h2 id="report-solution-title">Solution</h2>
 
-        {(report.root_cause || report.case_officer || report.solution) && (
+        {(report.solution || rootCause || report.case_officer) && (
           <dl className="report-detail-fields">
-            <Field label="Root cause">{report.root_cause}</Field>
-            <Field label="Case officer">{report.case_officer}</Field>
+            <Field label="Root cause">{rootCause}</Field>
+            <Field label="Case officer">{report.case_officer?.name}</Field>
             <Field label="Solution">{report.solution}</Field>
           </dl>
         )}

@@ -88,6 +88,25 @@
   background: #244235;
 }
 
+/* Follow-up actions: what needs doing, by whom and when. */
+.report-detail-actions {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.report-detail-actions li {
+  display: grid;
+  gap: 2px;
+}
+
+.report-detail-actions span {
+  color: #4e5b53;
+  font-size: .9rem;
+}
+
 /* Adding a solution: same cards as the suggestions elsewhere in Turnip. */
 .report-solution-form {
   display: grid;

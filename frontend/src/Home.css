@@ -217,3 +217,8 @@
 .home-main .primary-button:enabled:hover {
   background: #244235;
 }
+/* "My submitted reports" and "Assigned to me", stacked in the right column. */
+.home-lists {
+  display: grid;
+  gap: 20px;
+}
