@@ -8,6 +8,7 @@ import type {
   Discipline,
   RiskLevel,
 } from './report/options'
+import type { CaseCategory } from './report/categories'
 import type { ReportSource } from './report/sources'
 
 export type UserRole = 'engineer' | 'admin'
@@ -50,6 +51,8 @@ export type Deviation = {
   case_number: string | null
   status: CaseStatus
   source: ReportSource | null
+  category: CaseCategory | null
+  involved: string | null // who or what is involved, for categories other than design
   occurred_at: string | null
   discipline: Discipline | null
   phase: DesignPhase | null
@@ -85,6 +88,8 @@ export type CreateDeviationInput = {
 
   // Desktop register: the backend sets the case number and status.
   source?: ReportSource
+  category?: CaseCategory
+  involved?: string
   occurred_at?: string // ISO 8601 with timezone
   discipline?: Discipline
   phase?: DesignPhase
@@ -189,6 +194,21 @@ export function getDeviations(
 export function createDeviation(input: CreateDeviationInput): Promise<Deviation> {
   return request<Deviation>('/api/deviations', {
     method: 'POST',
+    body: JSON.stringify(input),
+  })
+}
+
+/** What PATCH /api/deviations/{id} may change. Leave a field out to keep it;
+ * an empty solution removes it. */
+export type UpdateDeviationInput = {
+  solution?: string
+  status?: CaseStatus
+}
+
+/** Changes a case. Allowed for its reporter, its case officer and admins. */
+export function updateDeviation(id: number, input: UpdateDeviationInput): Promise<Deviation> {
+  return request<Deviation>(`/api/deviations/${id}`, {
+    method: 'PATCH',
     body: JSON.stringify(input),
   })
 }

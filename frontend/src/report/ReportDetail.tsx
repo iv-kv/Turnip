@@ -7,6 +7,14 @@ import {
   type Ref,
 } from 'react'
 import type { Deviation } from '../api'
+import { categoryLabel } from './categories'
+import {
+  causeOptions,
+  describeRisk,
+  disciplineOptions,
+  labelOf,
+  phaseOptions,
+} from './options'
 import { suggestedSolutions } from './solutions'
 import './ReportDetail.css'
 
@@ -19,8 +27,8 @@ type ReportDetailProps = {
   /** Text of the Back button ("Back to home" / "Back to all reports"). */
   backLabel: string
   onBack: () => void
-  /** Saves the chosen solution for this report. */
-  onSaveSolution: (solution: string) => void
+  /** Saves the chosen solution for this report. Rejects with an Error if it could not. */
+  onSaveSolution: (solution: string) => Promise<void>
   /** The page heading, so Home can move focus to it when the screen opens. */
   headingRef: Ref<HTMLHeadingElement>
 }
@@ -45,35 +53,52 @@ export default function ReportDetail({
   const [isAddingSolution, setIsAddingSolution] = useState(false)
   const [choice, setChoice] = useState('') // id of a suggestion, or 'own'
   const [ownSolution, setOwnSolution] = useState('')
+  const [isSaving, setIsSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
 
   const photos = report.attachments.filter((item) => item.kind === 'photo')
   const voiceNotes = report.attachments.filter((item) => item.kind === 'audio')
   const hasCoordinates = report.latitude !== null && report.longitude !== null
   const risk =
     report.probability && report.consequence
-      ? `Probability ${report.probability} × Consequence ${report.consequence}`
+      ? describeRisk(report.probability, report.consequence)
       : null
 
   // Main cause from the closed list, plus the reporter's own words if they added any.
-  const rootCause = [report.cause_category, report.cause_note].filter(Boolean).join(': ')
+  const rootCause = [
+    report.cause_category && labelOf(causeOptions, report.cause_category),
+    report.cause_note,
+  ]
+    .filter(Boolean)
+    .join(': ')
 
   function startAddingSolution() {
     // When updating, start from the current solution as the user's own text.
     const current = suggestedSolutions.find((item) => item.title === report.solution)
     setChoice(current ? current.id : report.solution ? 'own' : '')
     setOwnSolution(current || !report.solution ? '' : report.solution)
+    setSaveError('')
     setIsAddingSolution(true)
   }
 
-  function handleSaveSolution(event: FormEvent<HTMLFormElement>) {
+  async function handleSaveSolution(event: FormEvent<HTMLFormElement>) {
     event.preventDefault() // the browser already checked that something is chosen
     const solution =
       choice === 'own'
         ? ownSolution.trim()
         : (suggestedSolutions.find((item) => item.id === choice)?.title ?? '')
-    if (!solution) return
-    onSaveSolution(solution)
-    setIsAddingSolution(false)
+    if (!solution || isSaving) return
+    setIsSaving(true)
+    setSaveError('')
+    try {
+      await onSaveSolution(solution)
+      setIsAddingSolution(false)
+    } catch (caught) {
+      const detail = caught instanceof Error && caught.message ? ` ${caught.message}` : ''
+      setSaveError(`The solution could not be saved.${detail} Try again.`)
+    } finally {
+      setIsSaving(false)
+    }
   }
 
   return (
@@ -142,8 +167,12 @@ export default function ReportDetail({
       </DetailSection>
 
       <DetailSection title="Classification">
-        <Field label="Discipline">{report.discipline}</Field>
-        <Field label="Design phase">{report.phase}</Field>
+        <Field label="Category">{report.category && categoryLabel(report.category)}</Field>
+        <Field label="Involved">{report.involved}</Field>
+        <Field label="Discipline">
+          {report.discipline && labelOf(disciplineOptions, report.discipline)}
+        </Field>
+        <Field label="Design phase">{report.phase && labelOf(phaseOptions, report.phase)}</Field>
         <Field label="Risk">{risk}</Field>
         <Field label="Regulation">{report.regulation}</Field>
       </DetailSection>
@@ -237,13 +266,20 @@ export default function ReportDetail({
               </div>
             )}
 
+            {saveError && (
+              <p className="report-detail-error" role="alert">
+                {saveError}
+              </p>
+            )}
+
             <div className="report-solution-actions">
-              <button className="primary-button" type="submit">
-                Save solution
+              <button className="primary-button" type="submit" disabled={isSaving}>
+                {isSaving ? 'Saving…' : 'Save solution'}
               </button>
               <button
                 className="text-button"
                 type="button"
+                disabled={isSaving}
                 onClick={() => setIsAddingSolution(false)}
               >
                 Cancel

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { transcribeVoiceNote } from '../api'
+import { useToast } from '../toast/toastContext'
 import VoiceNoteTranscript from '../VoiceNoteTranscript'
 import CaseHeader from './CaseHeader'
 import { voiceProgress } from './progress'
@@ -49,6 +50,10 @@ export default function VoiceTranscriptStep({
   // The latest text, read when the transcription comes back.
   const latestTranscript = useRef(transcript)
   const headingRef = useRef<HTMLHeadingElement>(null)
+  // True while a toast for the current request has been shown, so React's dev-mode
+  // double effect run does not show the "Transcribing" toast twice.
+  const announced = useRef(false)
+  const toast = useToast()
 
   useEffect(() => {
     headingRef.current?.focus()
@@ -59,6 +64,10 @@ export default function VoiceTranscriptStep({
     if (status !== 'transcribing') return
 
     let ignore = false
+    if (!announced.current) {
+      announced.current = true
+      toast.show('Transcribing your voice note. This can take up to a minute.', 'info')
+    }
     const { recording } = draft
     const audioType = recording.type.split(';')[0].trim().toLowerCase()
     const extension = audioExtensions[audioType]
@@ -73,22 +82,28 @@ export default function VoiceTranscriptStep({
         const result = text.trim().slice(0, maxLength)
         if (!result) throw new Error('Empty transcription')
 
+        announced.current = false
         // Never overwrite text the user typed while waiting.
         if (latestTranscript.current.trim()) {
           setStatus('kept-own-text')
+          toast.show('Transcription finished. Your own text was kept.', 'info')
         } else {
           updateTranscript(result)
           setStatus('idle')
+          toast.show('Transcript ready. Check it and fix anything that is wrong.', 'success')
         }
       })
       .catch(() => {
-        if (!ignore) setStatus('error')
+        if (ignore) return
+        announced.current = false
+        setStatus('error')
+        toast.show('Could not transcribe the recording. Try again or type the text yourself.', 'error')
       })
 
     return () => {
       ignore = true
     }
-  }, [status, draft])
+  }, [status, draft, toast])
 
   function updateTranscript(value: string) {
     latestTranscript.current = value
@@ -147,11 +162,22 @@ export default function VoiceTranscriptStep({
         <div className="voice-transcript-field">
           <VoiceNoteTranscript value={transcript} onChange={updateTranscript} />
 
-          <p role="status" aria-live="polite">
-            {isTranscribing && 'Transcribing…'}
-            {status === 'kept-own-text' &&
-              'Transcription finished, but your own text was kept.'}
-          </p>
+          <div role="status" aria-live="polite">
+            {isTranscribing && (
+              <div className="voice-transcribing">
+                <span className="voice-transcribing-spinner" aria-hidden="true" />
+                <div>
+                  <p className="voice-transcribing-title">Transcribing your voice note…</p>
+                  <p className="voice-transcribing-hint">
+                    This can take up to a minute. You can already write the additional note.
+                  </p>
+                </div>
+              </div>
+            )}
+            {status === 'kept-own-text' && (
+              <p>Transcription finished, but your own text was kept.</p>
+            )}
+          </div>
 
           <div role="alert" aria-live="assertive">
             {status === 'error' && (
@@ -188,7 +214,14 @@ export default function VoiceTranscriptStep({
           disabled={!canContinue}
           aria-describedby={!canContinue ? 'voice-transcript-hint' : undefined}
         >
-          Next
+          {isTranscribing ? (
+            <span className="voice-button-busy">
+              <span className="voice-transcribing-spinner is-small" aria-hidden="true" />
+              Transcribing…
+            </span>
+          ) : (
+            'Next'
+          )}
         </button>
 
         {!canContinue && (

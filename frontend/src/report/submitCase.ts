@@ -5,8 +5,8 @@ import {
   type CreateDeviationInput,
   type Deviation,
 } from '../api'
+import type { CaseCategory } from './categories'
 import {
-  describeSolution,
   placeholderCause,
   type CaseAction,
   type CaseDetails,
@@ -23,6 +23,9 @@ type CaseFields = {
   /** When it happened, as a local "YYYY-MM-DDTHH:mm" or an ISO 8601 string. */
   occurredAt: string
   source?: ReportSource
+  category?: CaseCategory | ''
+  /** Who or what is involved (categories other than design). */
+  involved?: string
   /** What happened in the reporter's words, e.g. the voice note transcript. */
   description?: string
   /** Notes from the flow's own steps, saved together with the details note. */
@@ -56,6 +59,8 @@ export function toCreateInput(fields: CaseFields): CreateDeviationInput {
     description: text(fields.description),
     additional_note: notes.length > 0 ? notes.join('\n\n') : undefined,
     source: fields.source,
+    category: fields.category || undefined,
+    involved: text(fields.involved),
     occurred_at: Number.isNaN(occurredAt.getTime()) ? undefined : occurredAt.toISOString(),
     discipline: details.discipline || undefined,
     phase: details.phase || undefined,
@@ -64,7 +69,6 @@ export function toCreateInput(fields: CaseFields): CreateDeviationInput {
     regulation: text(details.regulation),
     cause_category: cause,
     cause_note: cause === 'other' ? text(action.otherCause) : undefined,
-    solution: text(describeSolution(action)),
     case_officer_id: action.caseOfficerId ?? undefined,
     actions: action.actions.map((item) => ({
       description: item.description.trim(),

@@ -134,6 +134,17 @@ class ReportSource(str, enum.Enum):
     OTHER = "other"
 
 
+class ReportCategory(str, enum.Enum):
+    """What kind of issue it is. Design deviations get discipline and phase; the other
+    categories get "involved" instead."""
+
+    DESIGN = "design"
+    PROCESS = "process"        # process / communication
+    COMMERCIAL = "commercial"
+    IT = "it"                  # IT / tools
+    HSE = "hse"                # HSE / conduct
+
+
 class Discipline(str, enum.Enum):
     """The engineering discipline the deviation belongs to (codes from the Turnip intro)."""
 
@@ -222,6 +233,11 @@ class Deviation(Base):
         server_default=CaseStatus.UNRESOLVED.value,
     )
     source: Mapped[ReportSource | None] = mapped_column(string_enum(ReportSource, "source", 20))
+    category: Mapped[ReportCategory | None] = mapped_column(
+        string_enum(ReportCategory, "category", 20)
+    )
+    # Who or what is involved, for categories other than design, e.g. "Revit licence server".
+    involved: Mapped[str | None] = mapped_column(String(200))
     # When the deviation happened or was found (created_at is when it was reported).
     occurred_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     discipline: Mapped[Discipline | None] = mapped_column(

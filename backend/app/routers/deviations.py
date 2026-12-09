@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.db import get_db
 from app.deps import get_current_user
 from app.models import Deviation, DeviationAction, Project, User, UserRole
-from app.schemas import DeviationCreate, DeviationRead
+from app.schemas import DeviationCreate, DeviationRead, DeviationUpdate
 
 router = APIRouter(prefix="/api/deviations", tags=["deviations"])
 
@@ -117,6 +117,24 @@ def get_deviation(
 ):
     """One deviation by id. 404 if it doesn't exist or the user may not see it."""
     return find_visible_deviation(db, user, deviation_id)
+
+
+@router.patch("/{deviation_id}", response_model=DeviationRead)
+def update_deviation(
+    deviation_id: int,
+    data: DeviationUpdate,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Change the solution and/or status of a case. Only the fields sent are changed.
+
+    Allowed for the reporter, the case officer and admins; 404 for anyone else.
+    """
+    deviation = find_visible_deviation(db, user, deviation_id, lock=True)
+    for field, value in data.model_dump(exclude_unset=True).items():
+        setattr(deviation, field, value)
+    db.commit()
+    return load_deviation(db, deviation.id)
 
 
 def may_see(user: User, deviation: Deviation) -> bool:

@@ -2,7 +2,7 @@
 // details (design or general, depending on the category) and the action step.
 // Kept in its own file because component files may only export components.
 
-import { categoryLabel, isDesignCategory, type CaseCategory } from './categories'
+import { isDesignCategory, type CaseCategory } from './categories'
 import {
   designRequiredFields,
   emptyGeneralDetails,
@@ -43,15 +43,9 @@ export function savedDetails(draft: ReportDraft, category: CaseCategory | ''): C
   return isDesignReport(category) ? draft.details : generalAsCaseDetails(draft.generalDetails)
 }
 
-/**
- * Extra lines for the additional note. The backend has no category field yet, so
- * non-design categories are saved in the note.
- * TODO: send the category as its own field once the backend has a column for it.
- */
-export function categoryNotes(draft: ReportDraft, category: CaseCategory | ''): string[] {
-  if (isDesignReport(category)) return []
-  const involved = draft.generalDetails.involved.trim()
-  return [`Category: ${categoryLabel(category)}`, involved ? `Involved: ${involved}` : '']
+/** "Who or what is involved": only saved for categories other than design. */
+export function savedInvolved(draft: ReportDraft, category: CaseCategory | '') {
+  return isDesignReport(category) ? undefined : draft.generalDetails.involved
 }
 
 // Required on the action step in these flows: the cause answer and the case officer.
