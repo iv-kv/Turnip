@@ -4,7 +4,7 @@ import { useToast } from '../toast/toastContext'
 import VoiceNoteTranscript from '../VoiceNoteTranscript'
 import CaseHeader from './CaseHeader'
 import { voiceProgress } from './progress'
-import { sourceOptions } from './sources'
+import { categoryLabel } from './categories'
 import type { VoiceNoteDraft } from './VoiceNoteStep'
 import '../ManualReport.css'
 import './VoiceReport.css'
@@ -113,8 +113,6 @@ export default function VoiceTranscriptStep({
   const trimmedTranscript = transcript.trim()
   const isTranscribing = status === 'transcribing'
   const canContinue = Boolean(trimmedTranscript) && !isTranscribing
-  const sourceLabel =
-    sourceOptions.find((option) => option.value === draft.source)?.label ?? draft.source
   const current = () => ({
     transcript: trimmedTranscript,
     additionalNote: additionalNote.trim(),
@@ -139,8 +137,8 @@ export default function VoiceTranscriptStep({
       <dl className="manual-report-summary">
         <dt>Title</dt>
         <dd>{draft.title}</dd>
-        <dt>Source</dt>
-        <dd>{sourceLabel}</dd>
+        <dt>Category</dt>
+        <dd>{categoryLabel(draft.category)}</dd>
         <dt>Date and time</dt>
         <dd>
           <time dateTime={draft.occurredAt}>
