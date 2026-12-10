@@ -11,6 +11,7 @@ import {
 import VoiceRecorder from './VoiceRecorder'
 import VoiceNoteDetails from './VoiceNoteDetails'
 import './ManualReport.css'
+import { photoAccept, photoProblem } from './report/photoCheck'
 
 type ManualReportProps = {
   onBack: () => void
@@ -49,7 +50,6 @@ const locationPicks = [
 
 const maxPhotos = 5
 const maxFileSize = 10 * 1024 * 1024
-const photoTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/heic']
 
 const audioExtensions: Record<string, string> = {
   'audio/webm': 'webm',
@@ -261,25 +261,19 @@ export default function ManualReport({
     }
   }
 
-  function addPhotos(input: HTMLInputElement) {
+  async function addPhotos(input: HTMLInputElement) {
     const files = Array.from(input.files ?? [])
     input.value = ''
 
     if (files.length === 0) return
 
+    const problems = await Promise.all(files.map(photoProblem))
+    const validFiles = files.filter((_, index) => !problems[index])
     const availableSlots = maxPhotos - photos.length
-    const validFiles = files.filter(
-      (file) =>
-        photoTypes.includes(file.type.toLowerCase()) &&
-        file.size > 0 &&
-        file.size <= maxFileSize,
-    )
     const accepted = validFiles.slice(0, availableSlots)
 
-    const messages: string[] = []
-    if (validFiles.length !== files.length) {
-      messages.push('Choose JPEG, PNG, WebP or HEIC photos up to 10 MB each.')
-    }
+    // Each kind of problem once, e.g. "The image is too large (max 10 MB)".
+    const messages = [...new Set(problems.filter(Boolean))]
     if (validFiles.length > availableSlots) {
       messages.push('You can add up to 5 photos.')
     }
@@ -419,19 +413,19 @@ export default function ManualReport({
       <input
         ref={cameraInput}
         type="file"
-        accept="image/jpeg,image/png,image/webp,image/heic,.heic"
+        accept={photoAccept}
         capture="environment"
         hidden
-        onChange={(event) => addPhotos(event.currentTarget)}
+        onChange={(event) => void addPhotos(event.currentTarget)}
       />
 
       <input
         ref={galleryInput}
         type="file"
-        accept="image/jpeg,image/png,image/webp,image/heic,.heic"
+        accept={photoAccept}
         multiple
         hidden
-        onChange={(event) => addPhotos(event.currentTarget)}
+        onChange={(event) => void addPhotos(event.currentTarget)}
       />
 
       <dialog

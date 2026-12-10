@@ -127,11 +127,17 @@ const response = await fetch(`/api/deviations/${deviationId}/attachments`, {
 
 | Kind | Accepted types | Per deviation |
 |---|---|---|
-| `photo` | `image/jpeg`, `image/png`, `image/webp`, `image/heic` | max 5 |
+| `photo` | `image/jpeg`, `image/png`, `image/heic`, `image/heif` | max 5 |
 | `audio` (voice note) | `audio/webm` (Chrome/Android), `audio/mp4` (iPhone Safari), `audio/ogg` (Firefox) | max 1 |
 
 - **Max 10 MB per file.** The kind is worked out from the file type, so you don't send it.
 - The file's **content is checked**: renaming a PDF to `.jpg` gets a 415.
+- **Photos are stored without metadata.** The server decodes each photo and saves a fresh
+  copy of its pixels, turned upright: no GPS position, camera, date or colour profile. HEIC is stored as
+  JPEG, so `content_type` and `size_bytes` in the response describe the stored copy.
+- **Max 50 megapixels per photo** (phones take at most 48), so a small file can't claim huge
+  dimensions and fill the server's memory.
+- Files are stored under a random name; the uploaded filename is never used.
 - The response, and every deviation's `attachments` list, look like this:
 
 ```json
@@ -156,8 +162,8 @@ const response = await fetch(`/api/deviations/${deviationId}/attachments`, {
 | 400 | Empty file |
 | 404 | Deviation (or attachment) doesn't exist, or isn't yours |
 | 409 | Already 5 photos, or already a voice note |
-| 413 | File larger than 10 MB |
-| 415 | Type not allowed, or the content doesn't match the type |
+| 413 | File larger than 10 MB, or photo larger than 50 megapixels |
+| 415 | Type not allowed, the content doesn't match the type, or the photo can't be decoded |
 
 ## Data (database tables)
 
