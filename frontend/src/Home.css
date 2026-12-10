@@ -228,6 +228,13 @@
   grid-template-columns: repeat(3, 1fr);
   gap: 12px;
 }
+/* --- Profile summary: three clickable numbers (add at the bottom of Home.css) --- */
+
+.home-stats.home-stats-three {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
 
 @media (max-width: 640px) {
   .home-stats.home-stats-three {
@@ -237,4 +244,39 @@
 
 .home-stats-three + .home-profile-note {
   margin-top: 12px;
+}
+
+/* The whole tile is clickable: the button's ::after covers it. */
+.home-stat-link-tile {
+  position: relative;
+  transition: background 0.15s;
+}
+
+.home-stat-link-tile:hover {
+  background: #e3ebdf;
+}
+
+.home-stat-link {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.home-stat-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.home-stat-link:focus-visible {
+  outline: none;
+}
+
+.home-stat-link:focus-visible::after {
+  outline: 2px solid #365747;
+  outline-offset: 2px;
 }
