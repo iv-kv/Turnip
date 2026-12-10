@@ -10,6 +10,7 @@ const RETENTION_DAYS = 30
 const CONTACT = 'your Turnip administrator'
 
 // The sections of the notice, in the order they are shown.
+// Placeholder text: Turnip can change the wording, retention and contact later.
 const sections = [
   {
     title: 'What we store',
@@ -20,8 +21,8 @@ const sections = [
   {
     title: 'Who sees it',
     text:
-      'People on the same projects and Turnip administrators. ' +
-      'Your data is not sold or shared outside Turnip.',
+      'Your reports are seen by you, the case officer assigned to them, ' +
+      'and Turnip administrators. Your data is not sold or shared outside Turnip.',
   },
   {
     title: 'How long we keep it',
@@ -78,6 +79,10 @@ export default function DataNotice({ onClose }: DataNoticeProps) {
           </div>
         ))}
       </dl>
+
+      <p className="data-notice-placeholder">
+        This text is a placeholder and may be changed by Turnip later.
+      </p>
 
       <button
         className="primary-button data-notice-confirm"

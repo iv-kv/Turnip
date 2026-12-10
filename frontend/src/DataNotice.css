@@ -45,7 +45,7 @@
 .data-notice-list {
   display: grid;
   gap: 16px;
-  margin: 24px 0 28px;
+  margin: 24px 0 20px;
   padding: 20px 0 0;
   border-top: 1px solid #dfe5dc;
 }
@@ -64,6 +64,13 @@
   margin: 2px 0 0;
   color: #4e5b53;
   font-size: .875rem;
+  line-height: 1.5;
+}
+
+.data-notice-placeholder {
+  margin: 0 0 20px;
+  color: #6b766f;
+  font-size: .75rem;
   line-height: 1.5;
 }
 
