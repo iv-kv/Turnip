@@ -121,25 +121,6 @@ body {
   cursor: progress;
 }
 
-.welcome-enter {
-  display: inline-flex;
-  align-items: center;
-  gap: 24px;
-}
-
-.welcome-enter span {
-  transition: transform 250ms ease;
-}
-
-.welcome-enter:is(:hover, :focus-visible) span {
-  transform: translateX(5px);
-}
-
-.welcome-read-more {
-  margin-top: 24px;
-  text-align: center;
-}
-
 .text-button {
   padding: 0;
   border: 0;
@@ -247,14 +228,6 @@ body {
 }
 
 @media (min-width: 761px) {
-  .login-layout[data-view='welcome'] .login-logo {
-    transform: translateY(-48px);
-  }
-
-  .login-layout[data-view='welcome'] h1 {
-    transform: translateY(-32px);
-  }
-
   .login-visual::after {
     position: absolute;
     inset: -7% auto -7% 0;
@@ -272,14 +245,14 @@ body {
     transform: translateX(-30%);
   }
 
-  .login-layout[data-view='welcome']:has(.welcome-enter:focus-visible)
+  .login-layout[data-view='welcome']:has(.login-submit:focus-visible)
     .login-visual::after {
     transform: translateX(-5%);
   }
 }
 
 @media (min-width: 761px) and (hover: hover) {
-  .login-layout[data-view='welcome']:has(.welcome-enter:hover)
+  .login-layout[data-view='welcome']:has(.login-submit:enabled:hover)
     .login-visual::after {
     transform: translateX(-5%);
   }
@@ -339,48 +312,17 @@ body {
   }
 
   .login-layout[data-view='welcome'] .login-panel {
-    padding-top: clamp(48px, 10svh, 84px);
-    text-align: center;
+    padding-top: clamp(40px, 8svh, 64px);
   }
 
   .login-layout[data-view='welcome'] .login-logo {
     width: min(168px, 100%);
   }
-
-  .login-layout[data-view='welcome'] .login-panel h1 {
-    margin-top: 40px;
-  }
-
-  .login-layout[data-view='welcome'] .login-panel > .login-intro {
-    margin: 40px 0 0;
-  }
-
-  .login-layout[data-view='welcome'] .welcome-enter {
-    justify-content: center;
-    width: min(100%, 320px);
-    margin-top: 32px;
-  }
-
-  .login-layout[data-view='welcome'] .welcome-read-more {
-    margin-top: clamp(96px, 17svh, 144px);
-  }
-
-  .login-layout[data-view='welcome'] .welcome-mantra {
-    margin: 0 0 12px;
-    color: #4e5b53;
-    font-size: .875rem;
-    line-height: 1.5;
-  }
-
-  .login-layout[data-view='welcome'] .welcome-read-more .login-account {
-    margin-top: 0;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .login-layout,
-  .login-visual::after,
-  .welcome-enter span {
+  .login-visual::after {
     transition: none;
   }
 
