@@ -4,6 +4,8 @@ import { useToast } from './toast/toastContext'
 import { spotCodeFromPath } from './scanLink'
 import Home from './Home'
 import Workspace from './Workspace'
+import DataNotice from './DataNotice'
+import { hasReadDataNotice } from './dataNoticeStorage'
 import './App.css'
 
 const headings = {
@@ -36,6 +38,7 @@ function App() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isRestoring, setIsRestoring] = useState(true)
   const [showLegacy, setShowLegacy] = useState(false)
+  const [showDataNotice, setShowDataNotice] = useState(false)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const shouldMoveFocus = useRef(false)
   const toast = useToast()
@@ -127,6 +130,11 @@ function App() {
 
     form.reset()
     setStatus('Account creation is in preview. No account was created.')
+
+    // On the first sign-up in this browser, show how Turnip uses their data.
+    if (!hasReadDataNotice()) {
+      setShowDataNotice(true)
+    }
   }
 
   if (isRestoring) {
@@ -420,6 +428,8 @@ function App() {
           <span>Build for the future.</span>
         </p>
       </aside>
+
+      {showDataNotice && <DataNotice onClose={() => setShowDataNotice(false)} />}
     </main>
   )
 }
