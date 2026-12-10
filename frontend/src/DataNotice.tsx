@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { rememberDataNoticeRead } from './dataNoticeStorage'
 import './DataNotice.css'
 
 // A popup shown after a user's first sign-up that explains how Turnip uses their data.
@@ -31,31 +32,6 @@ const sections = [
     text: `To see, correct or delete your data, contact ${CONTACT}.`,
   },
 ]
-
-// --- Remembering that the notice was read ---
-// We save one "yes" in the browser, so the notice only shows once per browser.
-// No email or other personal data is saved.
-
-const STORAGE_KEY = 'turnip.dataNotice.read'
-
-export function hasReadDataNotice(): boolean {
-  try {
-    return localStorage.getItem(STORAGE_KEY) === 'yes'
-  } catch {
-    // The browser blocks storage (e.g. private mode), so we can't know. Show the notice.
-    return false
-  }
-}
-
-function rememberDataNoticeRead(): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, 'yes')
-  } catch {
-    // The browser blocks storage. The notice may show again next time, which is fine.
-  }
-}
-
-// --- The popup ---
 
 type DataNoticeProps = {
   onClose: () => void

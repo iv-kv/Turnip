@@ -4,7 +4,8 @@ import { useToast } from './toast/toastContext'
 import { spotCodeFromPath } from './scanLink'
 import Home from './Home'
 import Workspace from './Workspace'
-import DataNotice, { hasReadDataNotice } from './DataNotice'
+import DataNotice from './DataNotice'
+import { hasReadDataNotice } from './dataNoticeStorage'
 import './App.css'
 
 const headings = {
