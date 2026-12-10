@@ -6,30 +6,30 @@ import './DataNotice.css'
 
 const RETENTION_DAYS = 30
 const CONTACT = 'your Turnip administrator'
-const storageKey = (email: string) => `turnip.dataNotice.read:${email.trim().toLowerCase()}`
+// One flag per browser. No email or other personal data is saved here.
+const STORAGE_KEY = 'turnip.dataNotice.read'
 
-export function hasReadDataNotice(email: string) {
+export function hasReadDataNotice() {
   try {
-    return localStorage.getItem(storageKey(email)) === 'yes'
+    return localStorage.getItem(STORAGE_KEY) === 'yes'
   } catch {
     return false
   }
 }
 
-function markDataNoticeRead(email: string) {
+function markDataNoticeRead() {
   try {
-    localStorage.setItem(storageKey(email), 'yes')
+    localStorage.setItem(STORAGE_KEY, 'yes')
   } catch {
     // Private mode or storage off: the notice may show again, which is harmless.
   }
 }
 
 type Props = {
-  email: string
   onClose: () => void
 }
 
-export default function DataNotice({ email, onClose }: Props) {
+export default function DataNotice({ onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
@@ -39,7 +39,7 @@ export default function DataNotice({ email, onClose }: Props) {
   }, [])
 
   function acknowledge() {
-    markDataNoticeRead(email)
+    markDataNoticeRead()
     dialog.current?.close()
     onClose()
   }

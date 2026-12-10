@@ -37,7 +37,7 @@ function App() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isRestoring, setIsRestoring] = useState(true)
   const [showLegacy, setShowLegacy] = useState(false)
-  const [dataNoticeEmail, setDataNoticeEmail] = useState<string | null>(null)
+  const [showDataNotice, setShowDataNotice] = useState(false)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const shouldMoveFocus = useRef(false)
   const toast = useToast()
@@ -130,9 +130,8 @@ function App() {
     form.reset()
     setStatus('Account creation is in preview. No account was created.')
 
-    // First sign-up with this email: explain how Turnip uses their data.
-    const email = String(fields.get('email') ?? '')
-    if (!hasReadDataNotice(email)) setDataNoticeEmail(email)
+    // First sign-up in this browser: explain how Turnip uses their data.
+    if (!hasReadDataNotice()) setShowDataNotice(true)
   }
 
   if (isRestoring) {
@@ -427,9 +426,7 @@ function App() {
         </p>
       </aside>
 
-      {dataNoticeEmail !== null && (
-        <DataNotice email={dataNoticeEmail} onClose={() => setDataNoticeEmail(null)} />
-      )}
+      {showDataNotice && <DataNotice onClose={() => setShowDataNotice(false)} />}
     </main>
   )
 }
