@@ -6,6 +6,7 @@ import {
   type CaseStatus,
   type Deviation,
   type Project,
+  type UpdateDeviationInput,
   type User,
 } from './api'
 import ImageFlow from './ImageFlow'
@@ -44,8 +45,8 @@ const pageSize = 10
 // Status chip text, and which colour of the existing chips it uses.
 const statusChips: Record<CaseStatus, { label: string; tone: string }> = {
   unresolved: { label: 'Unresolved', tone: 'sent' },
-  assigned: { label: 'Assigned', tone: 'seen' },
-  fixed: { label: 'Fixed', tone: 'handled' },
+  assigned: { label: 'In progress', tone: 'seen' },
+  fixed: { label: 'Solved', tone: 'handled' },
   closed: { label: 'Closed', tone: 'handled' },
 }
 
@@ -117,9 +118,9 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
   // A report can be opened from "My submitted reports" or from "Assigned to me".
   const openReport = [...all, ...assigned].find((report) => report.id === openReportId)
 
-  /** Saves the solution, then shows the case as the server sent it back, in both lists. */
-  async function saveSolution(id: Deviation['id'], solution: string) {
-    const updated = await updateDeviation(id, { solution })
+  /** Saves the change, then shows the case as the server sent it back, in both lists. */
+  async function saveCase(id: Deviation['id'], input: UpdateDeviationInput, message: string) {
+    const updated = await updateDeviation(id, input)
     const replace = (list: Deviation[]) =>
       list.map((report) => (report.id === updated.id ? updated : report))
     setReports((current) =>
@@ -127,7 +128,7 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
         ? { ...current, deviations: replace(current.deviations), assigned: replace(current.assigned) }
         : current,
     )
-    toast.show('Solution saved', 'success')
+    toast.show(message, 'success')
   }
 
   function projectName(report: Deviation) {
@@ -351,7 +352,15 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
           statusChip={statusChips[openReport.status]}
           backLabel={reportBackTo === 'reports' ? 'Back to all reports' : 'Back to home'}
           onBack={() => setView(reportBackTo)}
-          onSaveSolution={(solution) => saveSolution(openReport.id, solution)}
+          onSaveSolution={(solution) => saveCase(openReport.id, { solution }, 'Solution saved')}
+          onChangeStatus={(status, solution) =>
+            saveCase(
+              openReport.id,
+              // Only send a solution when there is text: an empty one removes it.
+              solution ? { status, solution } : { status },
+              'Status updated',
+            )
+          }
           headingRef={headingRef}
         />
       ) : (
