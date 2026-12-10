@@ -733,3 +733,56 @@
 .workspace-main.image-flow h1 {
   margin: 0 0 20px;
 }
+
+/* --- Several images (add at the bottom of ImageFlow.css) --- */
+
+.image-flow-count {
+  font-weight: 400;
+  color: #6b6b63;
+}
+
+.image-flow-gallery {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.image-flow-gallery-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.image-flow-gallery-item img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border: 1px solid #dcdcd2;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.image-flow-gallery-item .image-flow-image-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.image-flow-first {
+  margin-left: 0;
+}
+
+.image-flow-add-more {
+  margin-top: 16px;
+}
+
+.image-flow-review-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

@@ -35,7 +35,13 @@ type ImageFlowProps = {
 /** The image flow's own step, then the steps shared with the voice flow. */
 type Step = 'image' | ReportStep
 
-// Required fields on the image step: image, category, title and date.
+/** One added image. `original` keeps the unmarked version so markings can be removed. */
+type PickedImage = { id: number; file: File; original: File | null }
+
+// Most images on one report. Keep in sync with the backend's attachment limit per deviation.
+const maxImages = 5
+
+// Required fields on the image step: at least one image, category, title and date.
 const ownTotal = 4
 
 /** The current local time in the format a datetime-local input uses: "2026-12-08T14:05". */
@@ -49,22 +55,24 @@ function localNow() {
 }
 
 /**
- * Logging a case from an image: a screenshot of an email, letter or message, a marked-up
- * drawing or a photo.
- * Only the first step is the image flow's own: image (with markings), category, title,
+ * Logging a case from images: screenshots of an email, letter or message, marked-up
+ * drawings or photos (up to maxImages).
+ * Only the first step is the image flow's own: images (with markings), category, title,
  * project and date. Everything after it (details, review and send, confirmation) is the
  * shared ReportSteps, the same as in the voice flow.
+ *
+ * Suggestions come from the FIRST image only, so adding more images doesn't change
+ * what the user has already seen and accepted.
  */
 export default function ImageFlow({ onExit, onFinish }: ImageFlowProps) {
   const [step, setStep] = useState<Step>('image')
   const [title, setTitle] = useState('')
   const [occurredAt, setOccurredAt] = useState(localNow)
-  const [image, setImage] = useState<File | null>(null)
+  const [images, setImages] = useState<PickedImage[]>([])
   const [imageError, setImageError] = useState('')
-  // Marking up: the editor is open; originalImage keeps the unmarked image so markings can be removed.
-  const [isMarkingUp, setIsMarkingUp] = useState(false)
-  const [originalImage, setOriginalImage] = useState<File | null>(null)
-  // True while the image analysis runs after an image is added.
+  // The image whose markings editor is open, if any.
+  const [markingId, setMarkingId] = useState<number | null>(null)
+  // True while the image analysis runs after the first image is added.
   const [isProcessing, setIsProcessing] = useState(false)
   // True while the title is the generated suggestion; false once the user edits it.
   const [titleSuggested, setTitleSuggested] = useState(false)
@@ -80,31 +88,52 @@ export default function ImageFlow({ onExit, onFinish }: ImageFlowProps) {
 
   const headingRef = useRef<HTMLHeadingElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
-  // Counts analyses, so only the answer for the latest image is used.
+  // Counts analyses, so only the answer for the latest first image is used.
   const analysisRun = useRef(0)
+  // Gives every added image its own id (used as React key and for marking up / removing).
+  const nextImageId = useRef(1)
 
   // Move focus to the heading when the image step opens, so screen readers announce it.
   useEffect(() => {
     if (step === 'image') headingRef.current?.focus()
   }, [step])
 
-  const ownFilled = [title.trim(), occurredAt, image, category].filter(Boolean).length
+  const ownFilled = [title.trim(), occurredAt, images.length > 0, category].filter(Boolean).length
+  const markingImage = images.find((item) => item.id === markingId)
+  const canAddMore = images.length < maxImages
 
-  async function pickImage(input: HTMLInputElement) {
-    const file = input.files?.[0]
+  async function pickImages(input: HTMLInputElement) {
+    const files = Array.from(input.files ?? [])
     input.value = '' // so choosing the same file again still triggers onChange
-    if (!file) return
+    if (files.length === 0) return
 
-    const problem = await photoProblem(file)
-    if (problem) {
-      setImageError(problem)
-      return
+    const room = maxImages - images.length
+    const added: PickedImage[] = []
+    const problems: string[] = []
+
+    for (const file of files.slice(0, room)) {
+      const problem = await photoProblem(file)
+      if (problem) {
+        problems.push(files.length > 1 ? `${file.name}: ${problem}` : problem)
+      } else {
+        added.push({ id: nextImageId.current++, file, original: null })
+      }
     }
-    setImageError('')
-    setImage(file)
-    setOriginalImage(null) // a new image has no markings yet
+    if (files.length > room) {
+      problems.push(`You can add up to ${maxImages} images. The rest were not added.`)
+    }
+    setImageError(problems.join(' '))
+    if (added.length === 0) return
 
-    // A title or category the user chose themselves stays; suggestions are only for the rest.
+    const wasEmpty = images.length === 0
+    setImages((current) => [...current, ...added])
+
+    // Only the first image is analysed: more images don't change the suggestions.
+    if (wasEmpty) startAnalysis(added[0].file)
+  }
+
+  /** Clears old suggestions and analyses this image. What the user chose themselves stays. */
+  function startAnalysis(file: File) {
     const keepOwnTitle = title.trim() !== '' && !titleSuggested
     const keepOwnCategory = category !== '' && !categorySuggested
     clearSuggestions() // suggestions from a previous image don't belong to this one
@@ -117,7 +146,7 @@ export default function ImageFlow({ onExit, onFinish }: ImageFlowProps) {
     const run = ++analysisRun.current
     setIsProcessing(true)
     const result = await analyseImage(file, file.name || 'image.jpg').catch(() => null)
-    if (run !== analysisRun.current) return // another image was chosen, or it was removed
+    if (run !== analysisRun.current) return // the first image changed, or it was removed
     setIsProcessing(false)
 
     const suggestion = result ?? placeholderSuggestion
@@ -147,17 +176,36 @@ export default function ImageFlow({ onExit, onFinish }: ImageFlowProps) {
     setDetailSuggestions({})
   }
 
-  function removeImage() {
-    analysisRun.current++ // a running analysis belonged to this image: ignore its answer
-    setIsProcessing(false)
-    setImage(null)
-    setOriginalImage(null)
-    setIsMarkingUp(false)
-    clearSuggestions()
+  function removeImage(id: number) {
+    const index = images.findIndex((item) => item.id === id)
+    const rest = images.filter((item) => item.id !== id)
+    setImages(rest)
+    setImageError('')
+    if (markingId === id) setMarkingId(null)
+
+    // The suggestions came from the first image: if it's removed, start again from the new first one.
+    if (index === 0) {
+      analysisRun.current++ // a running analysis belonged to the removed image: ignore its answer
+      setIsProcessing(false)
+      if (rest.length > 0) {
+        const next = rest[0]
+        startAnalysis(next.original ?? next.file)
+      } else {
+        clearSuggestions()
+      }
+    }
+  }
+
+  function updateImage(id: number, change: (item: PickedImage) => PickedImage) {
+    setImages((current) => current.map((item) => (item.id === id ? change(item) : item)))
   }
 
   function handleNext(event: FormEvent<HTMLFormElement>) {
     event.preventDefault() // the browser already checked the category, title and project
+    if (images.length === 0) {
+      setImageError('Add at least one image.')
+      return
+    }
     setStep('details')
   }
 
@@ -172,12 +220,19 @@ export default function ImageFlow({ onExit, onFinish }: ImageFlowProps) {
         category={category}
         suggestions={detailSuggestions}
         fields={{ projectId, title, occurredAt }}
-        uploads={image ? [{ file: image, filename: image.name || 'image.jpg' }] : []}
+        uploads={images.map((item, index) => ({
+          file: item.file,
+          filename: item.file.name || `image-${index + 1}.jpg`,
+        }))}
         reviewStart={
           <>
-            {image && (
-              <div className="image-flow-review-thumb">
-                <ImagePreview file={image} />
+            {images.length > 0 && (
+              <div className="image-flow-review-thumbs">
+                {images.map((item, index) => (
+                  <div className="image-flow-review-thumb" key={item.id}>
+                    <ImagePreview file={item.file} label={`Image ${index + 1}`} />
+                  </div>
+                ))}
               </div>
             )}
             <dl className="image-flow-review-list">
@@ -191,7 +246,7 @@ export default function ImageFlow({ onExit, onFinish }: ImageFlowProps) {
           </>
         }
         onEditStart={() => setStep('image')}
-        editStartLabel="Edit image, category, title and date"
+        editStartLabel="Edit images, category, title and date"
         ownFilled={ownFilled}
         ownTotal={ownTotal}
         ownSteps={1}
@@ -215,71 +270,114 @@ export default function ImageFlow({ onExit, onFinish }: ImageFlowProps) {
       />
 
       <h1 id="image-flow-title" ref={headingRef} tabIndex={-1}>
-        Add an image
+        Add images
       </h1>
 
       <p className="workspace-intro">
-        Add an image of the issue. Turnip suggests the category, title and details for you.
+        Add one or more images of the issue (up to {maxImages}). Turnip suggests the category,
+        title and details from the first one.
       </p>
 
       <form className="image-flow-form" onSubmit={handleNext}>
-        {/* Image first: the title will later be suggested from it. */}
+        {/* Images first: the title is suggested from the first one. */}
         <fieldset className="image-flow-image">
-          <legend>Image</legend>
+          <legend>
+            Images
+            {images.length > 0 && (
+              <span className="image-flow-count">
+                {' '}
+                ({images.length} of {maxImages})
+              </span>
+            )}
+          </legend>
 
           <input
             ref={fileInput}
             type="file"
             accept={photoAccept}
+            multiple
             hidden
-            onChange={(event) => void pickImage(event.currentTarget)}
+            onChange={(event) => void pickImages(event.currentTarget)}
           />
 
-          {image && isMarkingUp ? (
+          {markingImage ? (
             <ImageAnnotator
-              file={image}
+              file={markingImage.file}
               onSave={(marked) => {
-                if (!originalImage) setOriginalImage(image) // keep the unmarked version
-                setImage(marked)
-                setIsMarkingUp(false)
+                // keep the unmarked version the first time
+                updateImage(markingImage.id, (item) => ({
+                  ...item,
+                  file: marked,
+                  original: item.original ?? item.file,
+                }))
+                setMarkingId(null)
               }}
-              onCancel={() => setIsMarkingUp(false)}
+              onCancel={() => setMarkingId(null)}
             />
-          ) : image ? (
-            <div className="image-flow-preview">
-              <ImagePreview file={image} />
+          ) : images.length > 0 ? (
+            <>
               {isProcessing && (
                 <p className="image-flow-processing" role="status">
                   <span className="image-flow-spinner" aria-hidden="true" />
-                  Analysing image and preparing suggestions…
+                  Analysing the first image and preparing suggestions…
                 </p>
               )}
-              <div className="image-flow-image-actions">
+
+              <ul className="image-flow-gallery">
+                {images.map((item, index) => (
+                  <li className="image-flow-gallery-item" key={item.id}>
+                    <ImagePreview file={item.file} label={`Image ${index + 1}`} />
+                    {index === 0 && images.length > 1 && (
+                      <span className="image-flow-suggested image-flow-first">
+                        Used for suggestions
+                      </span>
+                    )}
+                    <div className="image-flow-image-actions">
+                      <button
+                        className="text-button"
+                        type="button"
+                        disabled={isProcessing}
+                        onClick={() => setMarkingId(item.id)}
+                      >
+                        {item.original ? 'Add more markings' : 'Add markings'}
+                      </button>
+                      {item.original && (
+                        <button
+                          className="text-button"
+                          type="button"
+                          onClick={() =>
+                            updateImage(item.id, (current) => ({
+                              ...current,
+                              file: current.original ?? current.file,
+                              original: null,
+                            }))
+                          }
+                        >
+                          Remove markings
+                        </button>
+                      )}
+                      <button
+                        className="text-button"
+                        type="button"
+                        onClick={() => removeImage(item.id)}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+
+              {canAddMore && (
                 <button
-                  className="text-button"
+                  className="text-button image-flow-add-more"
                   type="button"
-                  disabled={isProcessing}
-                  onClick={() => setIsMarkingUp(true)}
+                  onClick={() => fileInput.current?.click()}
                 >
-                  {originalImage ? 'Add more markings' : 'Add markings'}
+                  + Add another image
                 </button>
-                {originalImage && (
-                  <button
-                    className="text-button"
-                    type="button"
-                    onClick={() => {
-                      setImage(originalImage)
-                      setOriginalImage(null)
-                    }}
-                  >
-                    Remove markings
-                  </button>
-                )}
-                <button className="text-button" type="button" onClick={removeImage}>
-                  Remove image
-                </button>
-              </div>
-            </div>
+              )}
+            </>
           ) : (
             <button
               className="workspace-card image-card"
@@ -287,8 +385,11 @@ export default function ImageFlow({ onExit, onFinish }: ImageFlowProps) {
               onClick={() => fileInput.current?.click()}
             >
               <span className="workspace-card-copy">
-                <strong>Choose a file or screenshot</strong>
-                <span>For example an email, a letter, a message or a marked-up drawing.</span>
+                <strong>Choose files or screenshots</strong>
+                <span>
+                  For example an email, a letter, a message or a marked-up drawing. You can
+                  pick several at once.
+                </span>
               </span>
               <span aria-hidden="true">→</span>
             </button>
@@ -301,7 +402,7 @@ export default function ImageFlow({ onExit, onFinish }: ImageFlowProps) {
           )}
         </fieldset>
 
-        {/* Category: decides which details step comes next. Suggested from the image. */}
+        {/* Category: decides which details step comes next. Suggested from the first image. */}
         <fieldset className="image-flow-category" disabled={isProcessing}>
           <legend>
             Category
@@ -362,7 +463,7 @@ export default function ImageFlow({ onExit, onFinish }: ImageFlowProps) {
         <button
           className="primary-button image-flow-next"
           type="submit"
-          disabled={isProcessing || isMarkingUp}
+          disabled={isProcessing || markingId !== null}
         >
           Next
         </button>
@@ -372,7 +473,7 @@ export default function ImageFlow({ onExit, onFinish }: ImageFlowProps) {
 }
 
 /** Shows a picked file without uploading it, and frees the memory when it changes. */
-function ImagePreview({ file }: { file: File }) {
+function ImagePreview({ file, label }: { file: File; label?: string }) {
   const imageRef = useRef<HTMLImageElement>(null)
 
   useEffect(() => {
@@ -381,5 +482,5 @@ function ImagePreview({ file }: { file: File }) {
     return () => URL.revokeObjectURL(url)
   }, [file])
 
-  return <img ref={imageRef} alt={`Selected image: ${file.name}`} />
+  return <img ref={imageRef} alt={`${label ?? 'Selected image'}: ${file.name}`} />
 }
