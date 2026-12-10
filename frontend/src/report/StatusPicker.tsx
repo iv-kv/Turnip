@@ -82,7 +82,7 @@ export default function StatusPicker({ status, currentSolution, onSave }: Status
           <span>Describe the solution (optional)</span>
           <textarea
             rows={4}
-            maxLength={2000}
+            maxLength={500}
             value={solution}
             onChange={(event) => setSolution(event.target.value)}
             placeholder="What was done to fix it?"
