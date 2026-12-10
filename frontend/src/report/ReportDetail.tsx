@@ -6,7 +6,7 @@ import {
   type ReactNode,
   type Ref,
 } from 'react'
-import type { Deviation } from '../api'
+import type { Deviation, CaseStatus } from '../api'
 import { categoryLabel } from './categories'
 import {
   causeOptions,
@@ -17,6 +17,7 @@ import {
 } from './options'
 import { suggestedSolutions } from './solutions'
 import './ReportDetail.css'
+import StatusPicker from './StatusPicker'
 
 type ReportDetailProps = {
   report: Deviation
@@ -29,6 +30,8 @@ type ReportDetailProps = {
   onBack: () => void
   /** Saves the chosen solution for this report. Rejects with an Error if it could not. */
   onSaveSolution: (solution: string) => Promise<void>
+  /** Saves a new status (and an optional solution). Rejects with an Error if it could not. */
+  onChangeStatus?: (status: CaseStatus, solution?: string) => Promise<void>
   /** The page heading, so Home can move focus to it when the screen opens. */
   headingRef: Ref<HTMLHeadingElement>
 }
@@ -48,6 +51,7 @@ export default function ReportDetail({
   backLabel,
   onBack,
   onSaveSolution,
+  onChangeStatus,
   headingRef,
 }: ReportDetailProps) {
   const [isAddingSolution, setIsAddingSolution] = useState(false)
@@ -112,11 +116,20 @@ export default function ReportDetail({
         <h1 id="report-title" ref={headingRef} tabIndex={-1}>
           {report.title}
         </h1>
-        {statusChip && (
-          <span className="solution-status" data-status={statusChip.tone}>
-            {statusChip.label}
-          </span>
-        )}
+        <div className="report-status-row">
+          {statusChip && (
+            <span className="solution-status" data-status={statusChip.tone}>
+              {statusChip.label}
+            </span>
+          )}
+          {onChangeStatus && (
+            <StatusPicker
+              status={report.status}
+              currentSolution={report.solution}
+              onSave={onChangeStatus}
+            />
+          )}
+        </div>
       </div>
 
       <p className="workspace-intro">
