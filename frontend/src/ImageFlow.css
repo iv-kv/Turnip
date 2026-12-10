@@ -724,3 +724,12 @@
 .image-flow-category-details {
   margin: 0 0 20px;
 }
+
+/* Titles in the report flow: closer to the top row, more space to the card below */
+.workspace-main.image-flow .image-flow-top {
+  margin-bottom: 8px;
+}
+
+.workspace-main.image-flow h1 {
+  margin: 0 0 20px;
+}
