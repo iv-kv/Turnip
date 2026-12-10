@@ -1,10 +1,15 @@
 """Who may see and change a case: its reporter, its case officer, and admins."""
+import io
+
 import pytest
+from PIL import Image
 
 from app.models import UserRole
 
-# The smallest valid PNG header: the API checks the first bytes of every upload.
-PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+# A real 1x1 PNG: the API decodes every photo it stores.
+_png = io.BytesIO()
+Image.new("RGB", (1, 1)).save(_png, "PNG")
+PNG = _png.getvalue()
 
 
 @pytest.fixture
@@ -80,4 +85,4 @@ def test_only_the_reporter_adds_attachments(people, case_id, fake_storage):
     response = people["ola"].post(f"/api/deviations/{case_id}/attachments", files=upload)
     assert response.status_code == 201
     assert response.json()["kind"] == "photo"
-    assert list(fake_storage.values()) == [PNG]
+    assert [data[:4] for data in fake_storage.values()] == [b"\x89PNG"]  # a cleaned copy

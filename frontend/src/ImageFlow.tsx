@@ -23,6 +23,7 @@ import {
   withoutSuggestion,
 } from './report/suggestions'
 import './ImageFlow.css'
+import { photoAccept, photoProblem } from './report/photoCheck'
 
 type ImageFlowProps = {
   /** Back from the first step (to the screen it was opened from). Nothing is kept. */
@@ -33,11 +34,6 @@ type ImageFlowProps = {
 
 /** The image flow's own step, then the steps shared with the voice flow. */
 type Step = 'image' | ReportStep
-
-// Same types and size limit as the backend accepts for photos (routers/attachments.py).
-const imageTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif']
-const imageAccept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif'
-const maxImageBytes = 10 * 1024 * 1024
 
 // Required fields on the image step: image, category, title and date.
 const ownTotal = 4
@@ -94,13 +90,14 @@ export default function ImageFlow({ onExit, onFinish }: ImageFlowProps) {
 
   const ownFilled = [title.trim(), occurredAt, image, category].filter(Boolean).length
 
-  function pickImage(input: HTMLInputElement) {
+  async function pickImage(input: HTMLInputElement) {
     const file = input.files?.[0]
     input.value = '' // so choosing the same file again still triggers onChange
     if (!file) return
 
-    if (!imageTypes.includes(file.type.toLowerCase()) || file.size > maxImageBytes) {
-      setImageError('Choose a JPEG, PNG, WebP or HEIC image up to 10 MB.')
+    const problem = await photoProblem(file)
+    if (problem) {
+      setImageError(problem)
       return
     }
     setImageError('')
@@ -233,9 +230,9 @@ export default function ImageFlow({ onExit, onFinish }: ImageFlowProps) {
           <input
             ref={fileInput}
             type="file"
-            accept={imageAccept}
+            accept={photoAccept}
             hidden
-            onChange={(event) => pickImage(event.currentTarget)}
+            onChange={(event) => void pickImage(event.currentTarget)}
           />
 
           {image && isMarkingUp ? (

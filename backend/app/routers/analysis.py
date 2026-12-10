@@ -98,7 +98,7 @@ def to_suggestion(db: Session, case: dict) -> Suggestion:
 @router.post("/image", response_model=Suggestion | None)
 def analyse_image(file: UploadFile, db: Session = Depends(get_db)):
     """Suggestions for a new case from its image (multipart form, field name `file`),
-    or null when nothing is recognised. JPEG, PNG, WebP or HEIC, at most 10 MB."""
+    or null when nothing is recognised. JPEG, PNG or HEIC/HEIF, at most 10 MB."""
     declared = (file.content_type or "").split(";")[0].strip().lower()
     content_type = TYPE_ALIASES.get(declared, declared)
     file_type = ALLOWED_TYPES.get(content_type)
