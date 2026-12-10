@@ -182,11 +182,7 @@ export default function VoiceNoteStep({ initialDraft, onBack, onNext }: VoiceNot
                     {isTranscribing && (
                       <span className="voice-transcript-status">
                         <span className="voice-transcript-spinner" aria-hidden="true" />
-                        <span>
-                          {transcript && !transcriptEdited.current
-                            ? 'Looking for a title…'
-                            : 'Transcribing… This can take up to a minute.'}
-                        </span>
+                        <span>Transcribing… This can take up to a minute.</span>
                       </span>
                     )}
                   </span>
