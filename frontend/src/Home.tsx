@@ -115,6 +115,12 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
   const pageCount = Math.max(1, Math.ceil(all.length / pageSize))
   const pageReports = all.slice(page * pageSize, (page + 1) * pageSize)
 
+  const countStatus = (...statuses: CaseStatus[]) =>
+    all.filter((report) => statuses.includes(report.status)).length
+  const openCount = countStatus('unresolved', 'assigned')
+  const verifyCount = countStatus('fixed')
+  const closedCount = countStatus('closed')
+
   // A report can be opened from "My submitted reports" or from "Assigned to me".
   const openReport = [...all, ...assigned].find((report) => report.id === openReportId)
 
@@ -220,20 +226,27 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
                 </p>
               )}
               {reports.kind === 'loaded' && (
-                <dl className="home-stats">
-                  <div>
-                    <dt>Submitted reports</dt>
-                    <dd>{all.length}</dd>
-                  </div>
-                  <div>
-                    <dt>Last report</dt>
-                    <dd>
-                      {all.length > 0
-                        ? new Date(all[0].created_at).toLocaleDateString()
-                        : '—'}
-                    </dd>
-                  </div>
-                </dl>
+                <>
+                  <dl className="home-stats home-stats-three">
+                    <div>
+                      <dt>Open</dt>
+                      <dd>{openCount}</dd>
+                    </div>
+                    <div>
+                      <dt>Waiting for your verification</dt>
+                      <dd>{verifyCount}</dd>
+                    </div>
+                    <div>
+                      <dt>Closed</dt>
+                      <dd>{closedCount}</dd>
+                    </div>
+                  </dl>
+                  <p className="home-profile-note">
+                    {all.length} {all.length === 1 ? 'report' : 'reports'} in total
+                    {all.length > 0 &&
+                      ` · last one ${new Date(all[0].created_at).toLocaleDateString()}`}
+                  </p>
+                </>
               )}
             </section>
           </div>

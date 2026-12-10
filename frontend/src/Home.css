@@ -222,3 +222,19 @@
   display: grid;
   gap: 20px;
 }
+
+.home-stats.home-stats-three {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+@media (max-width: 640px) {
+  .home-stats.home-stats-three {
+    grid-template-columns: 1fr;
+  }
+}
+
+.home-stats-three + .home-profile-note {
+  margin-top: 12px;
+}
