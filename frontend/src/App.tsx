@@ -130,8 +130,10 @@ function App() {
     form.reset()
     setStatus('Account creation is in preview. No account was created.')
 
-    // First sign-up in this browser: explain how Turnip uses their data.
-    if (!hasReadDataNotice()) setShowDataNotice(true)
+    // On the first sign-up in this browser, show how Turnip uses their data.
+    if (!hasReadDataNotice()) {
+      setShowDataNotice(true)
+    }
   }
 
   if (isRestoring) {
