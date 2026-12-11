@@ -4,13 +4,17 @@ The files live in S3 storage (see app/storage.py); the attachments table only
 records where each file is. Files are never public: every request checks that
 the signed-in user may see the deviation, then streams the file through here.
 """
+import io
 import logging
 import re
 import tempfile
 import uuid
+from typing import BinaryIO
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Response, UploadFile, status
 from fastapi.responses import StreamingResponse
+from PIL import Image, ImageOps, UnidentifiedImageError
+from pillow_heif import register_heif_opener
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -30,12 +34,16 @@ MAX_FILE_BYTES = 10 * 1024 * 1024  # 10 MB per file
 # Checked from the Content-Length header before the body is read (see main.py).
 MAX_REQUEST_BYTES = MAX_FILE_BYTES + 64 * 1024
 MAX_PER_DEVIATION = {AttachmentKind.PHOTO: 5, AttachmentKind.AUDIO: 1}
+# A small file can claim huge dimensions and fill the server's memory when decoded
+# (a "decompression bomb"), so bigger photos are refused before decoding.
+MAX_PHOTO_PIXELS = 50_000_000  # 50 megapixels; phone cameras take at most 48
+
+register_heif_opener()  # lets Pillow open iPhone HEIC/HEIF photos
 
 # Accepted file types: what kind of attachment they are, and the file extension we store.
 ALLOWED_TYPES = {
     "image/jpeg": (AttachmentKind.PHOTO, ".jpg"),
     "image/png": (AttachmentKind.PHOTO, ".png"),
-    "image/webp": (AttachmentKind.PHOTO, ".webp"),
     "image/heic": (AttachmentKind.PHOTO, ".heic"),  # iPhone photos
     "image/heif": (AttachmentKind.PHOTO, ".heif"),
     "audio/webm": (AttachmentKind.AUDIO, ".webm"),  # voice notes: Chrome, Android
@@ -57,8 +65,6 @@ def content_matches(content_type: str, head: bytes) -> bool:
             return head.startswith(b"\xff\xd8\xff")
         case "image/png":
             return head.startswith(b"\x89PNG\r\n\x1a\n")
-        case "image/webp":
-            return head[:4] == b"RIFF" and head[8:12] == b"WEBP"
         case "image/heic" | "image/heif":
             return is_ftyp and head[8:12] in HEIF_BRANDS
         case "audio/mp4":
@@ -68,6 +74,53 @@ def content_matches(content_type: str, head: bytes) -> bool:
         case "audio/ogg":
             return head.startswith(b"OggS")
     return False
+
+
+# The format Pillow must find in each accepted photo type.
+PHOTO_FORMATS = {"image/jpeg": "JPEG", "image/png": "PNG", "image/heic": "HEIF", "image/heif": "HEIF"}
+# What the app shows when a photo is refused (frontend/src/report/photoCheck.ts says the same).
+PHOTO_TOO_LARGE = "The image is too large (max 10 MB)"
+NOT_AN_IMAGE = "This file is not a real image. Choose a JPEG, PNG or HEIC photo."
+
+# Every accepted photo type needs its format here, or uploads of it would crash.
+if PHOTO_FORMATS.keys() != {t for t, (kind, _) in ALLOWED_TYPES.items() if kind == AttachmentKind.PHOTO}:
+    raise RuntimeError("PHOTO_FORMATS must list exactly the photo types in ALLOWED_TYPES")
+
+
+def clean_photo(data: BinaryIO, content_type: str) -> tuple[io.BytesIO, str, str]:
+    """A fresh copy of the photo, made from its pixels only: no GPS position, camera,
+    date, comments or colour profile, and nothing hidden after the image data. The photo
+    is turned upright first, because its rotation is metadata too. HEIC becomes JPEG,
+    which every browser can show. Returns the new file, its content type and extension.
+    """
+    try:
+        with Image.open(data, formats=[PHOTO_FORMATS[content_type]]) as opened:
+            if opened.width * opened.height > MAX_PHOTO_PIXELS:
+                raise Image.DecompressionBombError  # same answer as Pillow's own, lower limit
+            image = ImageOps.exif_transpose(opened)  # decodes the whole image
+        if content_type != "image/png" and image.mode not in ("RGB", "L"):
+            image = image.convert("RGB")  # JPEG has no transparency
+        # Keep only which colour is see-through (PNG). Everything else goes: EXIF with GPS,
+        # XMP, comments, and the colour profile, a free-form block that could hide data.
+        image.info = {key: image.info[key] for key in ("transparency",) if key in image.info}
+        cleaned = io.BytesIO()
+        if content_type == "image/png":
+            image.save(cleaned, "PNG")
+            new_type, extension = "image/png", ".png"
+        else:
+            image.save(cleaned, "JPEG", quality=90)
+            new_type, extension = "image/jpeg", ".jpg"
+    except Image.DecompressionBombError:  # ours above, or Pillow's own for giant images
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="Image is larger than 50 megapixels",
+        ) from None
+    except (UnidentifiedImageError, OSError, ValueError, SyntaxError):
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, detail=NOT_AN_IMAGE
+        ) from None
+    cleaned.seek(0)
+    return cleaned, new_type, extension
 
 
 # A single byte range, e.g. "bytes=0-", "bytes=100-199" or "bytes=-500" (last 500 bytes).
@@ -87,7 +140,8 @@ def upload_attachment(
 ):
     """Add a photo or voice note to a deviation (multipart form, field name `file`).
 
-    Photos: JPEG, PNG, WebP or HEIC, at most 5 per deviation.
+    Photos: JPEG, PNG or HEIC/HEIF, at most 5 per deviation. Each photo is stored as a
+    fresh copy without metadata (no GPS position); HEIC is stored as JPEG.
     Voice note: WebM, MP4/M4A or Ogg audio, at most 1 per deviation.
     Each file at most 10 MB.
     """
@@ -109,7 +163,7 @@ def upload_attachment(
             if size > MAX_FILE_BYTES:
                 raise HTTPException(
                     status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                    detail="File is larger than 10 MB",
+                    detail=PHOTO_TOO_LARGE if kind == AttachmentKind.PHOTO else "File is larger than 10 MB",
                 )
             data.write(chunk)
         if size == 0:
@@ -119,7 +173,7 @@ def upload_attachment(
         if not content_matches(content_type, data.read(16)):
             raise HTTPException(
                 status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
-                detail=f"File content is not valid {content_type}",
+                detail=NOT_AN_IMAGE if kind == AttachmentKind.PHOTO else f"File content is not valid {content_type}",
             )
         data.seek(0)
 
@@ -138,9 +192,15 @@ def upload_attachment(
                 detail=f"This deviation already has the maximum of {limit} {what}",
             )
 
+        # Decoded only now, so people who may not add files can't make the server work.
+        upload: BinaryIO = data
+        if kind == AttachmentKind.PHOTO:
+            upload, content_type, extension = clean_photo(data, content_type)
+            size = upload.getbuffer().nbytes
+
         # Random key: never use the user's filename in storage.
         key = f"deviations/{deviation.id}/{uuid.uuid4().hex}{extension}"
-        storage.put_file(key, data, content_type)
+        storage.put_file(key, upload, content_type)
 
     attachment = Attachment(
         deviation_id=deviation.id,

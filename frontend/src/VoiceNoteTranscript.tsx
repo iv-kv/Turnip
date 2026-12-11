@@ -1,15 +1,23 @@
+import type { ReactNode } from 'react'
+
 type VoiceNoteTranscriptProps = {
   value: string
   onChange: (value: string) => void
+  status?: ReactNode
 }
 
 export default function VoiceNoteTranscript({
   value,
   onChange,
+  status,
 }: VoiceNoteTranscriptProps) {
   return (
     <div className="login-field">
-      <label htmlFor="voice-note-transcript">Transcription</label>
+      <div className="voice-transcript-heading">
+        <label htmlFor="voice-note-transcript">Transcription</label>
+        {status}
+      </div>
+
       <textarea
         id="voice-note-transcript"
         value={value}

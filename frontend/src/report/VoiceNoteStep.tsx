@@ -1,26 +1,29 @@
 import { useEffect, useRef, useState } from 'react'
+import { analyseText, transcribeVoiceNote } from '../api'
+import VoiceNoteTranscript from '../VoiceNoteTranscript'
 import VoiceRecorder from '../VoiceRecorder'
 import CaseHeader from './CaseHeader'
 import { voiceProgress } from './progress'
 import ProjectPicker from './ProjectPicker'
-import { sourceOptions, type ReportSource } from './sources'
+import { categoryOptions, type CaseCategory } from './categories'
 import '../ManualReport.css'
 import './VoiceReport.css'
+import '../ImageFlow.css'
 
-export type { ReportSource }
-
-/** What "Voice note 1" hands over to the next step of the voice report flow. */
+/** The voice entry passed to the shared report steps. */
 export type VoiceNoteDraft = {
   projectId: number
-  source: ReportSource
+  category: CaseCategory
   title: string
   /** When the deviation happened, as an ISO 8601 string. */
   occurredAt: string
   recording: Blob
+  transcript: string
+  additionalNote: string
 }
 
 type VoiceNoteStepProps = {
-  /** Fills the form again, for example when the user comes back from Voice note 2. */
+  /** Fills the form again when the user returns from the report details. */
   initialDraft?: VoiceNoteDraft | null
   onBack: () => void
   onNext: (draft: VoiceNoteDraft) => void
@@ -35,49 +38,91 @@ function toDateTimeInputValue(date: Date) {
   )
 }
 
-/** Voice note 1: source, title, time and a voice recording of the deviation. */
 export default function VoiceNoteStep({ initialDraft, onBack, onNext }: VoiceNoteStepProps) {
   const [projectId, setProjectId] = useState<number | null>(initialDraft?.projectId ?? null)
-  const [source, setSource] = useState<ReportSource | ''>(initialDraft?.source ?? '')
+  const [category, setCategory] = useState<CaseCategory | ''>(initialDraft?.category ?? '')
   const [title, setTitle] = useState(initialDraft?.title ?? '')
   const [occurredAt, setOccurredAt] = useState(() =>
     toDateTimeInputValue(initialDraft ? new Date(initialDraft.occurredAt) : new Date()),
   )
   const [recording, setRecording] = useState<Blob | null>(initialDraft?.recording ?? null)
-  const [autoReview, setAutoReview] = useState(false)
   const [isRecorderBusy, setIsRecorderBusy] = useState(false)
+  const [transcript, setTranscript] = useState(initialDraft?.transcript ?? '')
+  const [additionalNote, setAdditionalNote] = useState(initialDraft?.additionalNote ?? '')
+  const transcriptEdited = useRef(Boolean(initialDraft?.transcript))
+  const [keptEditedTranscript, setKeptEditedTranscript] = useState(false)
+  const [isTranscribing, setIsTranscribing] = useState(false)
+  const [transcriptionFailed, setTranscriptionFailed] = useState(false)
+  const [titleSuggested, setTitleSuggested] = useState(false)
+  const transcriptionRun = useRef(0)
+  const titleEdited = useRef(false)
   const headingRef = useRef<HTMLHeadingElement>(null)
 
   // Move keyboard and screen reader focus to the heading when the screen opens.
   useEffect(() => {
     headingRef.current?.focus()
+    return () => {
+      transcriptionRun.current += 1
+    }
   }, [])
+
+  async function prepareTranscript(clip: Blob) {
+    const run = ++transcriptionRun.current
+    setIsTranscribing(true)
+    setTranscriptionFailed(false)
+    setKeptEditedTranscript(false)
+
+    try {
+      const audioType = clip.type.split(';')[0].trim().toLowerCase()
+      const extension = ({
+        'audio/webm': 'webm',
+        'audio/mp4': 'mp4',
+        'audio/ogg': 'ogg',
+      } as Record<string, string>)[audioType]
+      if (!extension) throw new Error('Unsupported audio format')
+
+      const { text } = await transcribeVoiceNote(clip, 'voice-note.' + extension)
+      if (run !== transcriptionRun.current) return
+
+      const preview = text.trim().slice(0, 2000)
+      if (!preview) throw new Error('Empty transcription')
+      if (transcriptEdited.current) {
+        setKeptEditedTranscript(true)
+        return
+      }
+      setTranscript(preview)
+
+      if (title.trim() || titleEdited.current) return
+
+      const suggestion = await analyseText(preview).catch(() => null)
+      if (run !== transcriptionRun.current || titleEdited.current) return
+
+      const suggestedTitle = suggestion?.title?.trim().slice(0, 200)
+      if (suggestedTitle) {
+        setTitle(suggestedTitle)
+        setTitleSuggested(true)
+      }
+    } catch {
+      if (run === transcriptionRun.current) setTranscriptionFailed(true)
+    } finally {
+      if (run === transcriptionRun.current) setIsTranscribing(false)
+    }
+  }
 
   const trimmedTitle = title.trim()
   const occurredDate = new Date(occurredAt)
   const hasValidDate = occurredAt !== '' && !Number.isNaN(occurredDate.getTime())
 
-  useEffect(() => {
-    if (!autoReview || !projectId || !source || !trimmedTitle || !hasValidDate || !recording) return
-
-    onNext({
-      projectId,
-      source,
-      title: trimmedTitle,
-      occurredAt: new Date(occurredAt).toISOString(),
-      recording,
-    })
-  }, [autoReview, projectId, source, trimmedTitle, hasValidDate, occurredAt, recording, onNext])
-
   const missing = [
     !projectId && 'a project',
-    !source && 'a source',
+    !category && 'a category',
     !trimmedTitle && 'a title',
     !hasValidDate && 'a date and time',
     !recording && 'a voice recording',
+    !transcript.trim() && 'transcript text',
   ].filter(Boolean)
-  const canContinue = missing.length === 0 && !isRecorderBusy
-  const filledFields = [source, trimmedTitle, hasValidDate, recording].filter(Boolean).length
+  const canContinue = missing.length === 0 && !isRecorderBusy && !isTranscribing
+  const filledFields = [category, trimmedTitle, hasValidDate, recording, transcript.trim()].filter(Boolean).length
 
   return (
     <main
@@ -89,53 +134,126 @@ export default function VoiceNoteStep({ initialDraft, onBack, onNext }: VoiceNot
       <h1 id="voice-note-title" ref={headingRef} tabIndex={-1}>
         New deviation
       </h1>
-      <p className="workspace-intro">Say what happened, and add where it came from.</p>
+      <p className="workspace-intro">Record what happened, then choose a category and add a title.</p>
 
       <form
         className="login-form"
         onSubmit={(event) => {
           event.preventDefault()
-          if (!canContinue || !projectId || !source || !trimmedTitle || !hasValidDate || !recording) return
+          if (!canContinue || !projectId || !category || !trimmedTitle || !hasValidDate || !recording) return
           onNext({
             projectId,
-            source,
+            category,
             title: trimmedTitle,
             occurredAt: occurredDate.toISOString(),
             recording,
+            transcript: transcript.trim(),
+            additionalNote: additionalNote.trim(),
           })
         }}
       >
-        <ProjectPicker id="voice-note-project" value={projectId} onChange={setProjectId} />
+        <section aria-labelledby="voice-note-recording-heading">
+          <h2 id="voice-note-recording-heading">Voice note</h2>
+          <VoiceRecorder
+            variant="circle"
+            recording={recording}
+            onBusyChange={setIsRecorderBusy}
+            onRecordingChange={(clip) => {
+              transcriptionRun.current += 1
+              setRecording(clip)
+              if (!transcriptEdited.current) setTranscript('')
+              setTranscriptionFailed(false)
+              setKeptEditedTranscript(false)
+              setIsTranscribing(false)
+              if (clip) void prepareTranscript(clip)
+            }}
+          />
 
-        <div className="login-field">
-          <label htmlFor="voice-note-source">Source</label>
-          <select
-            id="voice-note-source"
-            value={source}
-            onChange={(event) => setSource(event.target.value as ReportSource | '')}
-            required
-          >
-            <option value="">Select a source</option>
-            {sourceOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
+          {(recording || transcript) && (
+            <div className="voice-transcript-editor">
+              <VoiceNoteTranscript
+                value={transcript}
+                onChange={(value) => {
+                  transcriptEdited.current = true
+                  setTranscript(value)
+                }}
+                status={
+                  <span role="status">
+                    {isTranscribing && (
+                      <span className="voice-transcript-status">
+                        <span className="voice-transcript-spinner" aria-hidden="true" />
+                        <span>Transcribing… This can take up to a minute.</span>
+                      </span>
+                    )}
+                  </span>
+                }
+              />
+              {keptEditedTranscript && (
+                <p role="status">Your edited transcript was kept.</p>
+              )}
+            </div>
+          )}
+
+          {transcriptionFailed && recording && !isRecorderBusy && (
+            <>
+              <p role="alert">Could not transcribe the recording. Try again or enter the text above.</p>
+              <button className="text-button" type="button" onClick={() => void prepareTranscript(recording)}>
+                Try again
+              </button>
+            </>
+          )}
+
+          <div className="login-field voice-additional-note">
+            <label htmlFor="voice-additional-note">Additional note (optional)</label>
+            <textarea
+              id="voice-additional-note"
+              value={additionalNote}
+              onChange={(event) => setAdditionalNote(event.target.value)}
+              maxLength={2000}
+              rows={1}
+            />
+          </div>
+        </section>
+
+        <fieldset className="image-flow-category">
+          <legend>Category</legend>
+          <div className="image-flow-pills">
+            {categoryOptions.map((option) => (
+              <label className="image-flow-pill" key={option.value}>
+                <input
+                  type="radio"
+                  name="voice-note-category"
+                  value={option.value}
+                  required
+                  checked={category === option.value}
+                  onChange={() => setCategory(option.value)}
+                />
+                <span>{option.label}</span>
+              </label>
             ))}
-          </select>
-        </div>
+          </div>
+        </fieldset>
 
         <div className="login-field">
-          <label htmlFor="voice-note-title-input">Title</label>
+          <label htmlFor="voice-note-title-input">
+            Title
+            {titleSuggested && <span className="image-flow-suggested">Suggested</span>}
+          </label>
           <input
             id="voice-note-title-input"
             type="text"
             value={title}
-            onChange={(event) => setTitle(event.target.value)}
+            onChange={(event) => {
+              titleEdited.current = true
+              setTitleSuggested(false)
+              setTitle(event.target.value)
+            }}
             maxLength={200}
-            placeholder="e.g. Wrong beam dimension in drawing A-101"
             required
           />
         </div>
+
+        <ProjectPicker id="voice-note-project" value={projectId} onChange={setProjectId} />
 
         <div className="login-field">
           <label htmlFor="voice-note-occurred-at">Date and time</label>
@@ -148,38 +266,22 @@ export default function VoiceNoteStep({ initialDraft, onBack, onNext }: VoiceNot
           />
         </div>
 
-        <section aria-labelledby="voice-note-recording-heading">
-          <h2 id="voice-note-recording-heading">Voice note</h2>
-          <VoiceRecorder
-            variant="circle"
-            recording={recording}
-            onBusyChange={setIsRecorderBusy}
-            onRecordingChange={(clip, reachedLimit) => {
-              setRecording(clip)
-              setAutoReview(Boolean(clip && reachedLimit))
-            }}
-          />
-          {autoReview && !canContinue && (
-            <p role="status">
-              Recording stopped at 2:00. Fill in the required fields to continue.
-            </p>
-          )}
-        </section>
-
         <button
           className="primary-button"
           type="submit"
           disabled={!canContinue}
           aria-describedby={!canContinue ? 'voice-note-next-hint' : undefined}
         >
-          Review transcript
+          Next
         </button>
 
         {!canContinue && (
           <p id="voice-note-next-hint" className="manual-review-hint">
             {isRecorderBusy
-              ? 'Finish recording to review the transcript.'
-              : "Add " + missing.join(', ').replace(/, ([^,]*)$/, ' and $1') + " to continue."}
+              ? 'Finish recording to continue.'
+              : isTranscribing
+                ? 'Wait for the transcription to finish.'
+                : "Add " + missing.join(', ').replace(/, ([^,]*)$/, ' and $1') + " to continue."}
           </p>
         )}
       </form>

@@ -1,12 +1,9 @@
 /* Small spacing fixes for the voice report screens. Builds on ManualReport.css. */
 
-/* The summary box has no margin below it, so give the form some space. */
 .voice-report .manual-report-summary + .login-form {
   margin-top: 24px;
 }
 
-/* The transcript box and its status and error messages sit together as one form item,
-   so the empty message areas take no space when nothing is shown. */
 .voice-transcript-field p {
   margin: 8px 0 0;
 }
@@ -54,7 +51,6 @@
   height: 2rem;
 }
 
-/* Shown under the transcript box while the recording is being transcribed. */
 .voice-transcribing {
   display: flex;
   align-items: center;
@@ -81,14 +77,19 @@
   color: #4e5b53;
 }
 
-.voice-transcribing-spinner {
+.voice-transcribing-spinner,
+.voice-transcript-spinner {
+  box-sizing: border-box;
   flex: none;
-  width: 24px;
-  height: 24px;
   border: 3px solid #d5e0cf;
   border-top-color: #304f40;
   border-radius: 50%;
   animation: voice-spin 800ms linear infinite;
+}
+
+.voice-transcribing-spinner {
+  width: 24px;
+  height: 24px;
 }
 
 .voice-transcribing-spinner.is-small {
@@ -105,6 +106,45 @@
   gap: 8px;
 }
 
+.voice-report .voice-transcript-editor {
+  margin-block-start: 1.25rem;
+}
+
+.voice-transcript-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.75rem;
+}
+
+.voice-transcript-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.65rem;
+  border: 1px solid #d5e0cf;
+  border-radius: 0.5rem;
+  background: #eef3ea;
+  color: #304f40;
+  font-size: 0.875rem;
+}
+
+.voice-transcript-spinner {
+  width: 0.875rem;
+  height: 0.875rem;
+  border-width: 2px;
+}
+
+.voice-report .login-field.voice-additional-note {
+  margin-block-start: 1.25rem;
+}
+
+.voice-report .login-field.voice-additional-note textarea {
+  height: auto;
+  min-height: 2.75rem;
+  resize: vertical;
+}
+
 @keyframes voice-spin {
   to {
     transform: rotate(360deg);
@@ -112,7 +152,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .voice-transcribing-spinner {
-    animation-duration: 2400ms;
+  .voice-transcribing-spinner,
+  .voice-transcript-spinner {
+    animation: none;
   }
 }

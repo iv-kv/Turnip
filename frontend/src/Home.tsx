@@ -6,6 +6,7 @@ import {
   type CaseStatus,
   type Deviation,
   type Project,
+  type UpdateDeviationInput,
   type User,
 } from './api'
 import ImageFlow from './ImageFlow'
@@ -44,9 +45,20 @@ const pageSize = 10
 // Status chip text, and which colour of the existing chips it uses.
 const statusChips: Record<CaseStatus, { label: string; tone: string }> = {
   unresolved: { label: 'Unresolved', tone: 'sent' },
-  assigned: { label: 'Assigned', tone: 'seen' },
-  fixed: { label: 'Fixed', tone: 'handled' },
+  assigned: { label: 'In progress', tone: 'seen' },
+  fixed: { label: 'Solved', tone: 'handled' },
   closed: { label: 'Closed', tone: 'handled' },
+}
+
+/** Which of my submitted reports the full list shows. The profile summary links to each. */
+type ReportFilter = 'all' | 'open' | 'verify' | 'closed'
+
+const reportFilters: Record<ReportFilter, { title: string; statuses: CaseStatus[] | null }> = {
+  all: { title: 'My submitted reports', statuses: null },
+  open: { title: 'Open reports', statuses: ['unresolved', 'assigned'] },
+  // Someone marked it solved: the reporter checks the solution and closes it.
+  verify: { title: 'Waiting for your verification', statuses: ['fixed'] },
+  closed: { title: 'Closed reports', statuses: ['closed'] },
 }
 
 function newestFirst(deviations: Deviation[]) {
@@ -63,6 +75,9 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
   const [reports, setReports] = useState<ReportsState>({ kind: 'loading' })
   // Full list of reports: which page is shown (0 = first).
   const [page, setPage] = useState(0)
+  // Full list: which reports it shows, and where its Back button returns to.
+  const [reportFilter, setReportFilter] = useState<ReportFilter>('all')
+  const [reportsBackTo, setReportsBackTo] = useState<'home' | 'profile'>('home')
   // The report opened from a list, and where its Back button returns to.
   const [openReportId, setOpenReportId] = useState<Deviation['id'] | null>(null)
   const [reportBackTo, setReportBackTo] = useState<'home' | 'reports'>('home')
@@ -111,15 +126,23 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
   const assigned = reports.kind === 'loaded' ? reports.assigned : []
   const projects = reports.kind === 'loaded' ? reports.projects : []
   const recent = all.slice(0, recentLimit)
-  const pageCount = Math.max(1, Math.ceil(all.length / pageSize))
-  const pageReports = all.slice(page * pageSize, (page + 1) * pageSize)
+  const withStatus = (statuses: CaseStatus[] | null) =>
+    statuses ? all.filter((report) => statuses.includes(report.status)) : all
+  const listed = withStatus(reportFilters[reportFilter].statuses)
+  const pageCount = Math.max(1, Math.ceil(listed.length / pageSize))
+  const pageReports = listed.slice(page * pageSize, (page + 1) * pageSize)
+
+  // Profile summary: my submitted reports by where they are in the lifecycle.
+  const openCount = withStatus(reportFilters.open.statuses).length
+  const verifyCount = withStatus(reportFilters.verify.statuses).length
+  const closedCount = withStatus(reportFilters.closed.statuses).length
 
   // A report can be opened from "My submitted reports" or from "Assigned to me".
   const openReport = [...all, ...assigned].find((report) => report.id === openReportId)
 
-  /** Saves the solution, then shows the case as the server sent it back, in both lists. */
-  async function saveSolution(id: Deviation['id'], solution: string) {
-    const updated = await updateDeviation(id, { solution })
+  /** Saves the change, then shows the case as the server sent it back, in both lists. */
+  async function saveCase(id: Deviation['id'], input: UpdateDeviationInput, message: string) {
+    const updated = await updateDeviation(id, input)
     const replace = (list: Deviation[]) =>
       list.map((report) => (report.id === updated.id ? updated : report))
     setReports((current) =>
@@ -127,7 +150,7 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
         ? { ...current, deviations: replace(current.deviations), assigned: replace(current.assigned) }
         : current,
     )
-    toast.show('Solution saved', 'success')
+    toast.show(message, 'success')
   }
 
   function projectName(report: Deviation) {
@@ -135,6 +158,13 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
   }
 
   function openAllReports() {
+    openReportList('all', 'home')
+  }
+
+  /** Opens the full list with only the reports behind one number (or all of them). */
+  function openReportList(filter: ReportFilter, backTo: 'home' | 'profile') {
+    setReportFilter(filter)
+    setReportsBackTo(backTo)
     setPage(0)
     setView('reports')
   }
@@ -219,20 +249,30 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
                 </p>
               )}
               {reports.kind === 'loaded' && (
-                <dl className="home-stats">
-                  <div>
-                    <dt>Submitted reports</dt>
-                    <dd>{all.length}</dd>
-                  </div>
-                  <div>
-                    <dt>Last report</dt>
-                    <dd>
-                      {all.length > 0
-                        ? new Date(all[0].created_at).toLocaleDateString()
-                        : '—'}
-                    </dd>
-                  </div>
-                </dl>
+                <>
+                  <dl className="home-stats home-stats-three">
+                    <StatLink
+                      label="Open"
+                      count={openCount}
+                      onOpen={() => openReportList('open', 'profile')}
+                    />
+                    <StatLink
+                      label="Waiting for your verification"
+                      count={verifyCount}
+                      onOpen={() => openReportList('verify', 'profile')}
+                    />
+                    <StatLink
+                      label="Closed"
+                      count={closedCount}
+                      onOpen={() => openReportList('closed', 'profile')}
+                    />
+                  </dl>
+                  <p className="home-profile-note">
+                    {all.length} {all.length === 1 ? 'report' : 'reports'} in total
+                    {all.length > 0 &&
+                      ` · last one ${new Date(all[0].created_at).toLocaleDateString()}`}
+                  </p>
+                </>
               )}
             </section>
           </div>
@@ -295,17 +335,37 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
         <ImageFlow onExit={() => setView('new')} onFinish={() => setView('home')} />
       ) : view === 'reports' ? (
         <main className="workspace-main home-main" aria-labelledby="reports-title">
-          <button className="text-button login-back" type="button" onClick={() => setView('home')}>
-            <span aria-hidden="true">←</span> Back to home
+          <button
+            className="text-button login-back"
+            type="button"
+            onClick={() => setView(reportsBackTo)}
+          >
+            <span aria-hidden="true">←</span>{' '}
+            {reportsBackTo === 'profile' ? 'Back to profile' : 'Back to home'}
           </button>
           <h1 id="reports-title" ref={headingRef} tabIndex={-1}>
-            My submitted reports
+            {reportFilters[reportFilter].title}
           </h1>
           <p className="workspace-intro">
-            {all.length} {all.length === 1 ? 'report' : 'reports'}
+            {listed.length} {listed.length === 1 ? 'report' : 'reports'}
+            {reportFilter !== 'all' && (
+              <>
+                {' · '}
+                <button
+                  className="text-button"
+                  type="button"
+                  onClick={() => openReportList('all', reportsBackTo)}
+                >
+                  Show all my reports
+                </button>
+              </>
+            )}
           </p>
 
-          <section className="workspace-reports home-reports" aria-label="All reports">
+          <section
+            className="workspace-reports home-reports"
+            aria-label={reportFilters[reportFilter].title}
+          >
             {pageReports.length > 0 ? (
               <ReportList
                 id="all-reports-list"
@@ -315,7 +375,7 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
               />
             ) : (
               <p className="workspace-report-empty" role="status">
-                No reports yet.
+                {reportFilter === 'all' ? 'No reports yet.' : 'No reports here right now.'}
               </p>
             )}
           </section>
@@ -351,7 +411,15 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
           statusChip={statusChips[openReport.status]}
           backLabel={reportBackTo === 'reports' ? 'Back to all reports' : 'Back to home'}
           onBack={() => setView(reportBackTo)}
-          onSaveSolution={(solution) => saveSolution(openReport.id, solution)}
+          onSaveSolution={(solution) => saveCase(openReport.id, { solution }, 'Solution saved')}
+          onChangeStatus={(status, solution) =>
+            saveCase(
+              openReport.id,
+              // Only send a solution when there is text: an empty one removes it.
+              solution ? { status, solution } : { status },
+              'Status updated',
+            )
+          }
           headingRef={headingRef}
         />
       ) : (
@@ -489,5 +557,30 @@ function ReportList({ id, reports, projects, onOpen }: ReportListProps) {
         )
       })}
     </ul>
+  )
+}
+type StatLinkProps = {
+  label: string
+  count: number
+  /** Opens the list of the reports behind this number. */
+  onOpen: () => void
+}
+
+/** One number in the profile summary. The whole tile is clickable. */
+function StatLink({ label, count, onOpen }: StatLinkProps) {
+  return (
+    <div className="home-stat-link-tile">
+      <dt>{label}</dt>
+      <dd>
+        <button
+          className="home-stat-link"
+          type="button"
+          aria-label={`${label}: ${count} ${count === 1 ? 'report' : 'reports'}. Show the list`}
+          onClick={onOpen}
+        >
+          {count}
+        </button>
+      </dd>
+    </div>
   )
 }
