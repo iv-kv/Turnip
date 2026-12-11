@@ -5,6 +5,7 @@ const choices: { value: CaseStatus; label: string; hint: string }[] = [
   { value: 'unresolved', label: 'Unresolved', hint: 'Nobody has looked at it yet' },
   { value: 'assigned', label: 'In progress', hint: 'Someone is looking at it' },
   { value: 'fixed', label: 'Solved', hint: 'The deviation has been fixed' },
+  { value: 'closed', label: 'Closed', hint: 'The solution is checked and approved' },
 ]
 
 type StatusPickerProps = {
@@ -82,7 +83,7 @@ export default function StatusPicker({ status, currentSolution, onSave }: Status
           <span>Describe the solution (optional)</span>
           <textarea
             rows={4}
-            maxLength={500}
+            maxLength={2000}
             value={solution}
             onChange={(event) => setSolution(event.target.value)}
             placeholder="What was done to fix it?"

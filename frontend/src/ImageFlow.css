@@ -239,12 +239,12 @@
 
 /* ---------------------------------------------------------------------------
    Details step (step 2)
-   Selectors use two classes (.image-flow-form .login-field ...), so they win
+   Selectors use two classes (.workspace-main / .image-flow-form + .login-field), so they win
    over the shared .login-field rules in App.css whichever file loads last.
    --------------------------------------------------------------------------- */
 
-/* Dropdowns: sage green with a white triangle until something is chosen. */
-.image-flow-form .login-field select {
+/* Dropdowns (image and voice flow): sage green with a white triangle until something is chosen. */
+.workspace-main .login-field select {
   appearance: none;
   -webkit-appearance: none;
   width: 100%;
@@ -264,36 +264,39 @@
 }
 
 /* "Choose…" is white too, like in the design. */
-.image-flow-form .login-field select:invalid {
+.workspace-main .login-field select:invalid {
   color: #ffffff;
 }
 
 /* After an option is chosen: white field with the same border as the text fields. */
-.image-flow-form .login-field select:valid {
+.workspace-main .login-field select:valid {
   background-color: #ffffff;
   color: #1e2822;
   border-color: #9aa596;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='12' viewBox='0 0 16 12'%3E%3Cpath d='M1 1h14L8 11z' fill='%23365747' stroke='%23365747' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 1rem center;
+  background-size: 1rem auto;
 }
 
-.image-flow-form .login-field select:valid:hover {
+.workspace-main .login-field select:valid:hover {
   border-color: #365747;
 }
 
 /* Keep the opened list readable (dark text on white). */
-.image-flow-form .login-field select option {
+.workspace-main .login-field select option {
   color: #1e2822;
   background: #ffffff;
 }
 
 /* No ring on mouse click; the ring below shows only when tabbing with the keyboard.
    :focus must come before :focus-visible, or it would hide the keyboard ring too. */
-.image-flow-form .login-field select:focus {
+.workspace-main .login-field select:focus {
   outline: none;
   box-shadow: none;
 }
 
-.image-flow-form .login-field select:focus-visible {
+.workspace-main .login-field select:focus-visible {
   outline: 2px solid #365747;
   outline-offset: 3px;
 }
@@ -723,4 +726,66 @@
 /* Category picker at the top of "Add details" (voice flow) */
 .image-flow-category-details {
   margin: 0 0 20px;
+}
+
+/* Titles in the report flow: closer to the top row, more space to the card below */
+.workspace-main.image-flow .image-flow-top {
+  margin-bottom: 8px;
+}
+
+.workspace-main.image-flow h1 {
+  margin: 0 0 20px;
+}
+
+/* --- Several images (add at the bottom of ImageFlow.css) --- */
+
+.image-flow-count {
+  font-weight: 400;
+  color: #6b6b63;
+}
+
+.image-flow-gallery {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.image-flow-gallery-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.image-flow-gallery-item img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border: 1px solid #dcdcd2;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.image-flow-gallery-item .image-flow-image-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.image-flow-first {
+  margin-left: 0;
+}
+
+.image-flow-add-more {
+  margin-top: 16px;
+}
+
+.image-flow-review-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
