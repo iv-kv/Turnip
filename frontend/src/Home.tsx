@@ -9,6 +9,7 @@ import {
   type UpdateDeviationInput,
   type User,
 } from './api'
+import ConnectedSystems from './ConnectedSystems'
 import ImageFlow from './ImageFlow'
 import VoiceFlow from './report/VoiceFlow'
 import ReportDetail from './report/ReportDetail'
@@ -275,6 +276,8 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
                 </>
               )}
             </section>
+
+            <ConnectedSystems />
           </div>
 
           <button className="profile-logout home-profile-signout" type="button" onClick={onSignOut}>
