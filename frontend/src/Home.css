@@ -280,3 +280,51 @@
   outline: 2px solid #365747;
   outline-offset: 2px;
 }
+
+/* Profile: connected systems (example data, see connectedSystemsData.ts). */
+@media (min-width: 960px) {
+  .home-profile-grid .home-profile-systems {
+    grid-column: 1 / -1;
+  }
+}
+
+.connected-systems {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.connected-system {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid #e1e8df;
+}
+
+.connected-system-copy {
+  display: grid;
+  gap: 2px;
+}
+
+.connected-system-copy span {
+  color: #4e5b53;
+  font-size: .875rem;
+}
+
+.connected-system-copy .connected-system-error {
+  color: #a1281c;
+}
+
+.solution-status[data-status='off'] {
+  background: #eceeec;
+  color: #3f4741;
+}
+
+.solution-status[data-status='error'] {
+  background: #f9dcd8;
+  color: #8a2116;
+}
