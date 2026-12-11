@@ -10,18 +10,16 @@ import './App.css'
 
 const headings = {
   welcome: 'Welcome',
-  signin: 'Sign in',
   reset: 'Forgot your password?',
   account: 'Create an account',
   about: 'About Turnip',
 }
 
 type View = keyof typeof headings
-type AboutReturnView = 'welcome' | 'signin' | 'account'
+type AboutReturnView = 'welcome' | 'account'
 
 const aboutBackLabels: Record<AboutReturnView, string> = {
-  welcome: 'Back to welcome',
-  signin: 'Back to sign in',
+  welcome: 'Back to sign in',
   account: 'Back to sign up',
 }
 
@@ -29,8 +27,8 @@ function App() {
   // Opened from a QR code with the phone's camera app: /scan/<code>.
   // Kept until Workspace has looked it up, also across signing in.
   const [scanCode, setScanCode] = useState(() => spotCodeFromPath(window.location.pathname))
-  const [view, setView] = useState<View>(() => (scanCode ? 'signin' : 'welcome'))
-  const [aboutReturnView, setAboutReturnView] = useState<AboutReturnView>('signin')
+  const [view, setView] = useState<View>('welcome')
+  const [aboutReturnView, setAboutReturnView] = useState<AboutReturnView>('welcome')
   const [status, setStatus] = useState(() =>
     scanCode ? 'Sign in to report a deviation from this QR code.' : '',
   )
@@ -55,7 +53,7 @@ function App() {
     setUnauthorizedHandler(() => {
       setUser(null)
       shouldMoveFocus.current = true
-      setView('signin')
+      setView('welcome')
       setStatus('')
       toast.show('Your session expired. Please sign in again.', 'info')
     })
@@ -177,21 +175,11 @@ function App() {
       <section className="login-panel" aria-labelledby="login-heading">
         <img className="login-logo" src="/turnip-logo.webp" alt="Turnip" />
 
-        {view === 'signin' && (
-          <button
-            className="text-button login-back"
-            type="button"
-            onClick={() => openView('welcome')}
-          >
-            <span aria-hidden="true">←</span> Back to welcome
-          </button>
-        )}
-
         {view === 'account' && (
           <button
             className="text-button login-back"
             type="button"
-            onClick={() => openView('signin')}
+            onClick={() => openView('welcome')}
           >
             <span aria-hidden="true">←</span> Back to sign in
           </button>
@@ -216,27 +204,6 @@ function App() {
           <>
             <p className="login-intro">Sign in to get started.</p>
 
-            <button
-              className="primary-button welcome-enter"
-              type="button"
-              onClick={() => openView('signin')}
-            >
-              Sign in
-            </button>
-
-            <div className="welcome-read-more">
-              <p className="welcome-mantra">
-                Learn from the past. Build for the future.
-              </p>
-              {readMoreLink('welcome')}
-            </div>
-          </>
-        )}
-
-        {view === 'signin' && (
-          <>
-            <p className="login-intro">Use your email address to continue.</p>
-
             <form
               className="login-form"
               onChange={() => setStatus('')}
@@ -251,6 +218,7 @@ function App() {
                   autoComplete="username"
                   placeholder="name@example.com"
                   required
+                  autoFocus
                 />
               </div>
 
@@ -272,7 +240,11 @@ function App() {
                 </button>
               </div>
 
-              <button className="primary-button" type="submit" disabled={isSubmitting}>
+              <button
+                className="primary-button login-submit"
+                type="submit"
+                disabled={isSubmitting}
+              >
                 {isSubmitting ? 'Signing in…' : 'Sign in'}
               </button>
               <p className="login-status" role="status">
@@ -291,7 +263,7 @@ function App() {
               </button>
             </p>
 
-            {readMoreLink('signin')}
+            {readMoreLink('welcome')}
           </>
         )}
 
@@ -409,7 +381,7 @@ function App() {
               <button
                 className="text-button"
                 type="button"
-                onClick={() => openView('signin')}
+                onClick={() => openView('welcome')}
               >
                 Back to sign in
               </button>
