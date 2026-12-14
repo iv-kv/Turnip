@@ -11,6 +11,7 @@ import {
 } from './api'
 import ConnectedSystems from './ConnectedSystems'
 import NewReport from './report/NewReport'
+import { urgencyOf, urgencyOptions, type Urgency } from './report/options'
 import ReportDetail from './report/ReportDetail'
 import { useToast } from './toast/toastContext'
 import './Workspace.css'
@@ -58,6 +59,14 @@ const reportFilters: Record<ReportFilter, { title: string; statuses: CaseStatus[
   closed: { title: 'Closed reports', statuses: ['closed'] },
 }
 
+/** The full list shows either my submitted reports or the cases assigned to me. */
+type ReportSource = 'mine' | 'assigned'
+
+const sourceTitles: Record<ReportSource, string> = {
+  mine: 'My submitted reports',
+  assigned: 'Assigned to me',
+}
+
 /** Pill text for each status filter on the full list. */
 const filterLabels: Record<ReportFilter, string> = {
   all: 'All',
@@ -68,6 +77,21 @@ const filterLabels: Record<ReportFilter, string> = {
 
 function newestFirst(deviations: Deviation[]) {
   return [...deviations].sort((a, b) => b.created_at.localeCompare(a.created_at))
+}
+
+/** "Log for later", "Fix soon" or "Stop & escalate", from the saved probability × consequence. */
+function urgencyOfReport(report: Deviation): Urgency | null {
+  return report.probability && report.consequence
+    ? urgencyOf(report.probability, report.consequence)
+    : null
+}
+
+/** Open "Stop & escalate" reports first; otherwise the order stays as it was (newest first).
+ * Solved and closed ones don't need attention any more, so they keep their place. */
+function urgentFirst(deviations: Deviation[]) {
+  const needsAttention = (report: Deviation) =>
+    urgencyOfReport(report) === 'stop' && report.status !== 'fixed' && report.status !== 'closed'
+  return [...deviations].sort((a, b) => Number(needsAttention(b)) - Number(needsAttention(a)))
 }
 
 // Shown on the profile until users get real company and discipline fields.
@@ -85,6 +109,8 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
   const [reportsBackTo, setReportsBackTo] = useState<'home' | 'profile'>('home')
   // Full list: search by title, text, case number, project or place.
   const [reportSearch, setReportSearch] = useState('')
+  // Full list: my submitted reports, or the cases assigned to me as case officer.
+  const [reportSource, setReportSource] = useState<ReportSource>('mine')
   // The report opened from a list, and where its Back button returns to.
   const [openReportId, setOpenReportId] = useState<Deviation['id'] | null>(null)
   const [reportBackTo, setReportBackTo] = useState<'home' | 'reports'>('home')
@@ -136,23 +162,30 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
   const all = reports.kind === 'loaded' ? reports.deviations : []
   const assigned = reports.kind === 'loaded' ? reports.assigned : []
   const projects = reports.kind === 'loaded' ? reports.projects : []
-  const recent = all.slice(0, recentLimit)
-  const withStatus = (statuses: CaseStatus[] | null) =>
-    statuses ? all.filter((report) => statuses.includes(report.status)) : all
+  // Home lists: open "Stop & escalate" reports at the top.
+  const recent = urgentFirst(all).slice(0, recentLimit)
+  const assignedSorted = urgentFirst(assigned)
+  const withStatusIn = (list: Deviation[], statuses: CaseStatus[] | null) =>
+    statuses ? list.filter((report) => statuses.includes(report.status)) : list
+  // My submitted reports (also used for the profile summary).
+  const withStatus = (statuses: CaseStatus[] | null) => withStatusIn(all, statuses)
+  const sourceReports = reportSource === 'assigned' ? assigned : all
   const searchQuery = reportSearch.trim().toLowerCase()
-  const listed = withStatus(reportFilters[reportFilter].statuses).filter(
-    (report) =>
-      !searchQuery ||
-      [
-        report.title,
-        report.description ?? '',
-        report.case_number ?? '',
-        report.location ?? '',
-        projectName(report) ?? '',
-      ]
-        .join(' ')
-        .toLowerCase()
-        .includes(searchQuery),
+  const listed = urgentFirst(
+    withStatusIn(sourceReports, reportFilters[reportFilter].statuses).filter(
+      (report) =>
+        !searchQuery ||
+        [
+          report.title,
+          report.description ?? '',
+          report.case_number ?? '',
+          report.location ?? '',
+          projectName(report) ?? '',
+        ]
+          .join(' ')
+          .toLowerCase()
+          .includes(searchQuery),
+    ),
   )
   const pageCount = Math.max(1, Math.ceil(listed.length / pageSize))
   const pageReports = listed.slice(page * pageSize, (page + 1) * pageSize)
@@ -161,6 +194,9 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
   const openCount = withStatus(reportFilters.open.statuses).length
   const verifyCount = withStatus(reportFilters.verify.statuses).length
   const closedCount = withStatus(reportFilters.closed.statuses).length
+  // Profile: cases assigned to me that are still open, and how many of them are urgent.
+  const assignedOpen = withStatusIn(assigned, reportFilters.open.statuses)
+  const assignedStopCount = assignedOpen.filter((report) => urgencyOfReport(report) === 'stop').length
 
   // A report can be opened from "My submitted reports" or from "Assigned to me".
   const openReport = [...all, ...assigned].find((report) => report.id === openReportId)
@@ -187,7 +223,12 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
   }
 
   /** Opens the full list with only the reports behind one number (or all of them). */
-  function openReportList(filter: ReportFilter, backTo: 'home' | 'profile') {
+  function openReportList(
+    filter: ReportFilter,
+    backTo: 'home' | 'profile',
+    source: ReportSource = 'mine',
+  ) {
+    setReportSource(source)
     setReportFilter(filter)
     setReportsBackTo(backTo)
     setReportSearch('')
@@ -288,8 +329,9 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
                       onOpen={() => openReportList('open', 'profile')}
                     />
                     <StatLink
-                      label="Waiting for your verification"
+                      label="To verify"
                       count={verifyCount}
+                      attention={verifyCount > 0}
                       onOpen={() => openReportList('verify', 'profile')}
                     />
                     <StatLink
@@ -298,6 +340,26 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
                       onOpen={() => openReportList('closed', 'profile')}
                     />
                   </dl>
+
+                  {/* Cases I handle as case officer: the open ones, urgent ones highlighted. */}
+                  <button
+                    className={`home-assigned-tile${assignedStopCount > 0 ? ' is-attention' : ''}`}
+                    type="button"
+                    onClick={() => openReportList('open', 'profile', 'assigned')}
+                  >
+                    <span className="home-assigned-count">{assignedOpen.length}</span>
+                    <span className="home-assigned-copy">
+                      <strong>Assigned to me</strong>
+                      <span>
+                        {assignedOpen.length === 0
+                          ? 'Nothing open right now'
+                          : `${assignedOpen.length} open ${assignedOpen.length === 1 ? 'case' : 'cases'} you handle`}
+                        {assignedStopCount > 0 && ` · ${assignedStopCount} Stop & escalate`}
+                      </span>
+                    </span>
+                    <span className="home-assigned-arrow" aria-hidden="true">→</span>
+                  </button>
+
                   <p className="home-profile-note">
                     {all.length} {all.length === 1 ? 'report' : 'reports'} in total
                     {all.length > 0 &&
@@ -332,15 +394,24 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
             {reportsBackTo === 'profile' ? 'Back to profile' : 'Back to home'}
           </button>
           <h1 id="reports-title" ref={headingRef} tabIndex={-1}>
-            My submitted reports
+            {sourceTitles[reportSource]}
           </h1>
           <p className="workspace-intro">
-            {listed.length} {listed.length === 1 ? 'report' : 'reports'}
+            {listed.length}{' '}
+            {reportSource === 'assigned'
+              ? listed.length === 1
+                ? 'case'
+                : 'cases'
+              : listed.length === 1
+                ? 'report'
+                : 'reports'}
           </p>
 
           <div className="reports-toolbar">
             <div className="login-field">
-              <label htmlFor="reports-search">Search your reports</label>
+              <label htmlFor="reports-search">
+                {reportSource === 'assigned' ? 'Search your cases' : 'Search your reports'}
+              </label>
               <input
                 id="reports-search"
                 type="search"
@@ -369,7 +440,8 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
                       }}
                     />
                     <span>
-                      {filterLabels[filter]} ({withStatus(reportFilters[filter].statuses).length})
+                      {filterLabels[filter]} (
+                      {withStatusIn(sourceReports, reportFilters[filter].statuses).length})
                     </span>
                   </label>
                 ))}
@@ -379,7 +451,7 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
 
           <section
             className="workspace-reports home-reports"
-            aria-label={reportFilters[reportFilter].title}
+            aria-label={sourceTitles[reportSource]}
           >
             {pageReports.length > 0 ? (
               <ReportList
@@ -393,8 +465,10 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
                 {searchQuery
                   ? 'No reports match your search.'
                   : reportFilter === 'all'
-                    ? 'No reports yet.'
-                    : 'No reports here right now.'}
+                    ? reportSource === 'assigned'
+                      ? 'Nothing is assigned to you yet.'
+                      : 'No reports yet.'
+                    : 'Nothing here right now.'}
               </p>
             )}
           </section>
@@ -502,6 +576,15 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
             >
               <div className="solutions-heading">
                 <h2 id="home-assigned-title">Assigned to me</h2>
+                {assigned.length > 0 && (
+                  <button
+                    className="text-button"
+                    type="button"
+                    onClick={() => openReportList('all', 'home', 'assigned')}
+                  >
+                    See all ({assigned.length})
+                  </button>
+                )}
               </div>
               {reports.kind === 'loaded' && assigned.length === 0 && (
                 <p className="workspace-report-empty" role="status">
@@ -510,7 +593,7 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
               )}
               <ReportList
                 id="home-assigned-list"
-                reports={assigned}
+                reports={assignedSorted}
                 projects={projects}
                 onOpen={openReportDetail}
               />
@@ -582,6 +665,8 @@ function ReportList({ id, reports, projects, onOpen }: ReportListProps) {
       {reports.map((report) => {
         const project = projects.find((item) => item.id === report.project_id)
         const chip = statusChips[report.status]
+        const urgency = urgencyOfReport(report)
+        const urgencyLabel = urgencyOptions.find((option) => option.value === urgency)?.label
 
         return (
           <li key={report.id}>
@@ -591,7 +676,18 @@ function ReportList({ id, reports, projects, onOpen }: ReportListProps) {
               onClick={() => onOpen(report.id)}
             >
               <span className="home-report-copy">
-                <strong>{report.title}</strong>
+                <strong>
+                  {urgency && (
+                    <span
+                      className="urgency-dot"
+                      data-urgency={urgency}
+                      role="img"
+                      aria-label={`${urgencyLabel}:`}
+                      title={urgencyLabel}
+                    />
+                  )}
+                  {report.title}
+                </strong>
                 <span>
                   {report.case_number && `${report.case_number} · `}
                   {project && `${project.name} · `}
@@ -615,14 +711,16 @@ function ReportList({ id, reports, projects, onOpen }: ReportListProps) {
 type StatLinkProps = {
   label: string
   count: number
+  /** Highlights the tile when it needs the user's action. */
+  attention?: boolean
   /** Opens the list of the reports behind this number. */
   onOpen: () => void
 }
 
 /** One number in the profile summary. The whole tile is clickable. */
-function StatLink({ label, count, onOpen }: StatLinkProps) {
+function StatLink({ label, count, attention = false, onOpen }: StatLinkProps) {
   return (
-    <div className="home-stat-link-tile">
+    <div className={`home-stat-link-tile${attention ? ' is-attention' : ''}`}>
       <dt>{label}</dt>
       <dd>
         <button

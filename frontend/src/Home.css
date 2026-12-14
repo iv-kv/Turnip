@@ -408,7 +408,8 @@
 }
 
 .home-columns .solutions-heading {
-  margin-top: 0;
+  min-height: 2.75rem;
+  align-items: center;
 }
 
 .home-columns .solutions-heading h2 {
@@ -416,7 +417,7 @@
 }
 
 .workspace-main.home-main .home-legacy {
-  margin: 52px 0 0;
+  margin: 24px 0 0;
   font-size: 0.75rem;
 }
 
@@ -481,4 +482,199 @@
   display: grid;
   gap: 16px;
   margin-bottom: 20px;
+}
+
+/* Profile activity: number on top, label under it; the whole tile is clickable */
+.home-stats .home-stat-link-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 20px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: #f0f3ed;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.home-stats .home-stat-link-tile dd {
+  order: -1; /* number above the label, so all numbers line up */
+  margin: 0;
+}
+
+.home-stats .home-stat-link-tile dt {
+  color: #4e5b53;
+  font-size: 0.9rem;
+}
+
+.home-stats .home-stat-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: #244235;
+  font: inherit;
+  font-size: 2.25rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* Stretch the button over the whole tile */
+.home-stats .home-stat-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+/* Small arrow in the corner that slides on hover, like the other cards */
+.home-stats .home-stat-link-tile::after {
+  content: '→';
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  color: #365747;
+  opacity: 0.4;
+  transition: transform 200ms ease, opacity 200ms ease;
+}
+
+.home-stats .home-stat-link-tile:hover {
+  border-color: #365747;
+  background: #e3eadf;
+}
+
+.home-stats .home-stat-link-tile:hover::after {
+  opacity: 1;
+  transform: translateX(4px);
+}
+
+.home-stats .home-stat-link:focus-visible {
+  outline: none;
+}
+
+.home-stats .home-stat-link-tile:focus-within {
+  outline: 2px solid #365747;
+  outline-offset: 3px;
+}
+
+/* "To verify" with something waiting: warm tint, same family as the Unresolved chip */
+.home-stats .home-stat-link-tile.is-attention {
+  background: #f7e9df;
+}
+
+.home-stats .home-stat-link-tile.is-attention .home-stat-link {
+  color: #7a3b1d;
+}
+
+/* Card icons: just the symbol, no square behind it */
+.home-action .workspace-document {
+  width: auto;
+  height: auto;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.home-action .workspace-document svg {
+  width: 34px;
+  height: 34px;
+}
+
+.home-new .workspace-document {
+  color: #e3eadf; /* light green plus on the dark card */
+}
+
+.home-explore .workspace-document {
+  color: #365747; /* dark magnifying glass on the light card */
+}
+
+.home-report-copy .urgency-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+
+/* Profile: "Assigned to me" tile under the activity numbers */
+.home-assigned-tile {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 20px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: #f0f3ed;
+  color: #1e2822;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.home-assigned-count {
+  min-width: 2ch;
+  color: #244235;
+  font-size: 2.25rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.home-assigned-copy {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+}
+
+.home-assigned-copy span {
+  color: #4e5b53;
+  font-size: 0.9rem;
+}
+
+.home-assigned-arrow {
+  color: #365747;
+  opacity: 0.4;
+  transition: transform 200ms ease, opacity 200ms ease;
+}
+
+.home-assigned-tile:hover {
+  border-color: #365747;
+  background: #e3eadf;
+}
+
+.home-assigned-tile:hover .home-assigned-arrow {
+  opacity: 1;
+  transform: translateX(4px);
+}
+
+.home-assigned-tile:focus-visible {
+  outline: 2px solid #365747;
+  outline-offset: 3px;
+}
+
+/* Something urgent is waiting: same warm tint as "To verify" */
+.home-assigned-tile.is-attention {
+  background: #f7e9df;
+}
+
+.home-assigned-tile.is-attention .home-assigned-count {
+  color: #7a3b1d;
+}
+
+/* Profile: Account and Activity cards the same height */
+.home-profile-grid {
+  align-items: stretch;
+}
+
+.home-profile-grid > .workspace-reports {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Grey note at the bottom of each card, with some space above it */
+.home-profile-grid .home-profile-note {
+  margin-top: auto;
+  padding-top: 20px;
 }
