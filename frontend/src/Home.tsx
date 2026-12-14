@@ -58,6 +58,14 @@ const reportFilters: Record<ReportFilter, { title: string; statuses: CaseStatus[
   closed: { title: 'Closed reports', statuses: ['closed'] },
 }
 
+/** Pill text for each status filter on the full list. */
+const filterLabels: Record<ReportFilter, string> = {
+  all: 'All',
+  open: 'Open',
+  verify: 'Waiting for verification',
+  closed: 'Closed',
+}
+
 function newestFirst(deviations: Deviation[]) {
   return [...deviations].sort((a, b) => b.created_at.localeCompare(a.created_at))
 }
@@ -75,6 +83,8 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
   // Full list: which reports it shows, and where its Back button returns to.
   const [reportFilter, setReportFilter] = useState<ReportFilter>('all')
   const [reportsBackTo, setReportsBackTo] = useState<'home' | 'profile'>('home')
+  // Full list: search by title, text, case number, project or place.
+  const [reportSearch, setReportSearch] = useState('')
   // The report opened from a list, and where its Back button returns to.
   const [openReportId, setOpenReportId] = useState<Deviation['id'] | null>(null)
   const [reportBackTo, setReportBackTo] = useState<'home' | 'reports'>('home')
@@ -113,9 +123,11 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
     }
   }, [user.id, isHome])
 
-  // Move focus to the new heading when switching screens, not on first load.
+  // Move focus to the new heading when switching screens, not on first load, and not
+  // while the user is typing in the search or picking a filter.
   useEffect(() => {
-    if (hasOpened.current) headingRef.current?.focus()
+    const isTyping = document.activeElement instanceof HTMLInputElement
+    if (hasOpened.current && !isTyping) headingRef.current?.focus()
     hasOpened.current = true
   }, [view, page])
 
@@ -127,7 +139,21 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
   const recent = all.slice(0, recentLimit)
   const withStatus = (statuses: CaseStatus[] | null) =>
     statuses ? all.filter((report) => statuses.includes(report.status)) : all
-  const listed = withStatus(reportFilters[reportFilter].statuses)
+  const searchQuery = reportSearch.trim().toLowerCase()
+  const listed = withStatus(reportFilters[reportFilter].statuses).filter(
+    (report) =>
+      !searchQuery ||
+      [
+        report.title,
+        report.description ?? '',
+        report.case_number ?? '',
+        report.location ?? '',
+        projectName(report) ?? '',
+      ]
+        .join(' ')
+        .toLowerCase()
+        .includes(searchQuery),
+  )
   const pageCount = Math.max(1, Math.ceil(listed.length / pageSize))
   const pageReports = listed.slice(page * pageSize, (page + 1) * pageSize)
 
@@ -164,6 +190,7 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
   function openReportList(filter: ReportFilter, backTo: 'home' | 'profile') {
     setReportFilter(filter)
     setReportsBackTo(backTo)
+    setReportSearch('')
     setPage(0)
     setView('reports')
   }
@@ -305,23 +332,50 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
             {reportsBackTo === 'profile' ? 'Back to profile' : 'Back to home'}
           </button>
           <h1 id="reports-title" ref={headingRef} tabIndex={-1}>
-            {reportFilters[reportFilter].title}
+            My submitted reports
           </h1>
           <p className="workspace-intro">
             {listed.length} {listed.length === 1 ? 'report' : 'reports'}
-            {reportFilter !== 'all' && (
-              <>
-                {' · '}
-                <button
-                  className="text-button"
-                  type="button"
-                  onClick={() => openReportList('all', reportsBackTo)}
-                >
-                  Show all my reports
-                </button>
-              </>
-            )}
           </p>
+
+          <div className="reports-toolbar">
+            <div className="login-field">
+              <label htmlFor="reports-search">Search your reports</label>
+              <input
+                id="reports-search"
+                type="search"
+                placeholder="Title, case number, project or text"
+                value={reportSearch}
+                onChange={(event) => {
+                  setReportSearch(event.target.value)
+                  setPage(0)
+                }}
+              />
+            </div>
+
+            <fieldset className="image-flow-category">
+              <legend>Status</legend>
+              <div className="image-flow-pills">
+                {(Object.keys(reportFilters) as ReportFilter[]).map((filter) => (
+                  <label className="image-flow-pill" key={filter}>
+                    <input
+                      type="radio"
+                      name="report-filter"
+                      value={filter}
+                      checked={reportFilter === filter}
+                      onChange={() => {
+                        setReportFilter(filter)
+                        setPage(0)
+                      }}
+                    />
+                    <span>
+                      {filterLabels[filter]} ({withStatus(reportFilters[filter].statuses).length})
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          </div>
 
           <section
             className="workspace-reports home-reports"
@@ -336,7 +390,11 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
               />
             ) : (
               <p className="workspace-report-empty" role="status">
-                {reportFilter === 'all' ? 'No reports yet.' : 'No reports here right now.'}
+                {searchQuery
+                  ? 'No reports match your search.'
+                  : reportFilter === 'all'
+                    ? 'No reports yet.'
+                    : 'No reports here right now.'}
               </p>
             )}
           </section>

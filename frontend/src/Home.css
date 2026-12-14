@@ -476,3 +476,9 @@
 .home-explore .image-flow-suggested {
   margin-left: 0;
 }
+
+.reports-toolbar {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 20px;
+}
