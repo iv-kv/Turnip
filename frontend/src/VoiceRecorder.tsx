@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 type VoiceRecorderProps = {
   recording: Blob | null
   variant?: 'default' | 'circle'
+  /** Show "Say what happened and where." and "Press to start" before recording. */
+  showIdleHints?: boolean
   onBusyChange?: (busy: boolean) => void
   onRecordingChange: (recording: Blob | null, reachedLimit?: boolean) => void
 }
@@ -31,6 +33,7 @@ export default function VoiceRecorder({
   recording,
   onRecordingChange,
   variant = 'default',
+  showIdleHints = true,
   onBusyChange,
 }: VoiceRecorderProps) {
   const [phase, setPhase] = useState<'idle' | 'starting' | 'recording' | 'stopping'>('idle')
@@ -159,7 +162,8 @@ export default function VoiceRecorder({
         {phase === 'starting' && 'Waiting for microphone access…'}
         {phase === 'recording' && 'Recording…'}
         {phase === 'stopping' && 'Preparing your recording…'}
-        {phase === 'idle' && (recording ? 'Listen to your voice note.' : 'Say what happened and where.')}
+        {phase === 'idle' &&
+          (recording ? 'Listen to your voice note.' : showIdleHints && 'Say what happened and where.')}
       </p>
 
       {phase === 'idle' && recording && <VoicePlayback recording={recording} />}
@@ -185,7 +189,7 @@ export default function VoiceRecorder({
               </svg>
             )}
           </button>
-          {phase === 'idle' && <span>Press to start</span>}
+          {phase === 'idle' && showIdleHints && <span>Press to start</span>}
           {isRecording && <span>Stop recording · {elapsed}</span>}
         </div>
       ) : isRecording ? (

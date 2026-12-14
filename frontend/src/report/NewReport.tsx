@@ -152,6 +152,7 @@ export default function NewReport({ earlierReports, onExit, onFinish }: NewRepor
 
   const hasMedia = mode === 'image' ? images.length > 0 : mode === 'voice' && transcript.trim() !== ''
   const ownFilled = [hasMedia, title.trim(), category, occurredAt].filter(Boolean).length
+  const isMostRecentProject = projectId !== null && projectId === earlierReports[0]?.project_id
 
   // ------------------------------------------------------------------------------------
   // Suggestions
@@ -353,6 +354,13 @@ export default function NewReport({ earlierReports, onExit, onFinish }: NewRepor
     setMode('voice')
   }
 
+  /** Switches straight to the other one. Removes the images or voice note (asks first if there is one). */
+  function switchMode() {
+    const hasContent = mode === 'image' ? images.length > 0 : recording !== null || transcript.trim() !== ''
+    if (mode === 'image') chooseVoice()
+    else chooseImages()
+  }
+
   function handleNext(event: FormEvent<HTMLFormElement>) {
     event.preventDefault() // the browser already checked the project, title and category
     if (!hasMedia) {
@@ -469,17 +477,25 @@ export default function NewReport({ earlierReports, onExit, onFinish }: NewRepor
       />
 
       <form className="image-flow-form" onSubmit={handleNext}>
-        <ProjectPicker id="new-case-project" value={projectId} onChange={setProjectId} />
+        <ProjectPicker
+          id="new-case-project"
+          value={projectId}
+          onChange={setProjectId}
+          badge={isMostRecentProject && <span className="image-flow-suggested">Most recent</span>}
+        />
 
         <section className="new-case-media" aria-labelledby="new-case-media-title">
           <h2 id="new-case-media-title" className="new-case-media-title">
-            {mode === 'image' ? 'Images' : mode === 'voice' ? 'Voice note' : 'Image or voice note'}
-            {mode === 'image' && (
-              <span className="image-flow-count">
-                {' '}
-                ({images.length} of {maxImages})
-              </span>
-            )}
+            {mode !== null && markingId === null && (
+            <button
+              className="switch-mode-button"
+              type="button"
+              disabled={isRecorderBusy}
+              onClick={switchMode}
+            >
+              {mode === 'image' ? 'Switch to voice note' : 'Switch to images'}
+            </button>
+          )}
           </h2>
 
           {mode === null && (
@@ -552,20 +568,6 @@ export default function NewReport({ earlierReports, onExit, onFinish }: NewRepor
             </p>
           )}
 
-          {mode !== null && markingId === null && (
-            <button
-              className="text-button new-case-switch"
-              type="button"
-              disabled={isRecorderBusy}
-              onClick={mode === 'image' ? chooseVoice : chooseImages}
-            >
-              {mode === 'image'
-                ? 'Use a voice note instead (removes the images)'
-                : recording || transcript
-                  ? 'Use images instead (removes the voice note)'
-                  : 'Use images instead'}
-            </button>
-          )}
         </section>
 
         <div className="login-field">

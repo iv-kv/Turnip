@@ -1,22 +1,28 @@
+import type { ReactNode } from 'react'
 import { useProjects } from './data'
 
 type ProjectPickerProps = {
   id: string
   value: number | null
   onChange: (projectId: number) => void
+  /** Optional pill next to the "Project" label, e.g. "Most recent". */
+  badge?: ReactNode
 }
 
 /**
  * The project the deviation belongs to, chosen on the location screen.
  * Later, opening Turnip as a plug-in from another program (Dalux, BIM) could give the project.
  */
-export default function ProjectPicker({ id, value, onChange }: ProjectPickerProps) {
+export default function ProjectPicker({ id, value, onChange, badge }: ProjectPickerProps) {
   const projects = useProjects()
   const isLoaded = Array.isArray(projects)
 
   return (
     <div className="login-field">
-      <label htmlFor={id}>Project</label>
+      <label htmlFor={id}>
+        Project
+        {badge}
+      </label>
       <select
         id={id}
         required

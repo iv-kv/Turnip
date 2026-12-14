@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import VoiceNoteTranscript from '../VoiceNoteTranscript'
 import VoiceRecorder from '../VoiceRecorder'
 import '../ManualReport.css'
@@ -17,7 +18,7 @@ type NewCaseVoiceProps = {
   onRetry: () => void
 }
 
-/** The voice note on "New case": recorder, then the editable transcript. */
+/** The voice note on "New case": instructions and recorder, then the editable transcript. */
 export default function NewCaseVoice({
   recording,
   transcript,
@@ -29,14 +30,40 @@ export default function NewCaseVoice({
   onTranscriptChange,
   onRetry,
 }: NewCaseVoiceProps) {
+  const [isRecorderBusy, setIsRecorderBusy] = useState(false)
+  // Show the instructions before the first recording, and again while recording a new one.
+  const showInstructions = !recording || isRecorderBusy
+
   return (
     <div className="voice-report new-case-voice">
-      <VoiceRecorder
-        variant="circle"
-        recording={recording}
-        onBusyChange={onBusyChange}
-        onRecordingChange={(clip) => onRecordingChange(clip)}
-      />
+      <div className={showInstructions ? 'new-case-voice-start' : undefined}>
+        {showInstructions && (
+          <div className="voice-instructions">
+            <p>
+              <strong>Press the button to start recording</strong>
+            </p>
+            <p className="voice-instructions-lead">You could mention:</p>
+            <ul>
+              <li>What happened or what is wrong</li>
+              <li>Where on site (building, floor, room or axis)</li>
+              <li>What is affected (element, material or drawing)</li>
+              <li>Whether anyone is at risk, and how urgent it is</li>
+              <li>What you have done so far</li>
+            </ul>
+          </div>
+        )}
+
+        <VoiceRecorder
+          variant="circle"
+          recording={recording}
+          showIdleHints={false}
+          onBusyChange={(busy) => {
+            setIsRecorderBusy(busy)
+            onBusyChange(busy)
+          }}
+          onRecordingChange={(clip) => onRecordingChange(clip)}
+        />
+      </div>
 
       {(recording || transcript) && (
         <div className="voice-transcript-editor">

@@ -924,3 +924,31 @@
 .urgency-dot[data-urgency='stop'] {
   background: #c0473b;
 }
+.switch-mode-button {
+  align-self: flex-start;
+  margin-bottom: 12px;
+  padding: 8px 18px;
+  border: none;
+  border-radius: 999px;
+  background: rgba(154, 165, 150, 1);
+  color: rgb(255, 255, 255);
+  font: inherit;
+  font-weight: 400;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.switch-mode-button:hover:not(:disabled) {
+  background: #3d574a;
+  color: #fff;
+}
+
+.switch-mode-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.switch-mode-button:focus-visible {
+  outline: 2px solid #3d574a;
+  outline-offset: 3px;
+}
