@@ -356,7 +356,6 @@ export default function NewReport({ earlierReports, onExit, onFinish }: NewRepor
 
   /** Switches straight to the other one. Removes the images or voice note (asks first if there is one). */
   function switchMode() {
-    const hasContent = mode === 'image' ? images.length > 0 : recording !== null || transcript.trim() !== ''
     if (mode === 'image') chooseVoice()
     else chooseImages()
   }
