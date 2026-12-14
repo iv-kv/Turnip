@@ -74,7 +74,7 @@ export default function WhereOnSite({ value, onChange, suggestions }: WhereOnSit
   return (
     <fieldset className="where-on-site">
       <legend>
-        Where on site <span className="where-on-site-optional">(optional)</span>
+        Where on site <span className="field-optional">(optional)</span>
       </legend>
 
       <div className="login-field">
@@ -85,7 +85,7 @@ export default function WhereOnSite({ value, onChange, suggestions }: WhereOnSit
           list="where-on-site-suggestions"
           maxLength={200}
           autoComplete="off"
-          placeholder="For example Floor 3, stairwell B"
+          placeholder="e.g. Floor 3, stairwell B"
           aria-describedby={suggestions.length > 0 ? 'where-on-site-hint' : undefined}
           value={value.place}
           onChange={(event) => onChange({ ...value, place: event.target.value })}

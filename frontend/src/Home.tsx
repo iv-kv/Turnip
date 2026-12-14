@@ -36,7 +36,7 @@ type View =
   | 'report'
 
 // The home page shows the newest reports; "See all" opens the full list, page by page.
-const recentLimit = 3
+const recentLimit = 8
 const pageSize = 10
 
 // Status chip text, and which colour of the existing chips it uses.
@@ -390,72 +390,106 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
           </h1>
           <p className="workspace-intro">Report design deviations and follow them up.</p>
 
-          <div className="home-grid">
+          <div className="home-columns">
             <button
-              className="workspace-card workspace-card-primary home-new"
+              className="workspace-card workspace-card-primary home-new home-action"
               type="button"
               onClick={startNewReport}
             >
-              <span className="workspace-document" aria-hidden="true">＋</span>
+              <span className="workspace-document" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor"
+                  strokeWidth="2" strokeLinecap="round">
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+              </span>
               <span className="workspace-card-copy">
                 <strong>New deviation</strong>
-                <span>Add an image or a voice note, and Turnip fills in the details.</span>
+                <span>
+                  Add an image, a voice note or a description, and Turnip fills in the details.
+                </span>
               </span>
               <span aria-hidden="true">→</span>
             </button>
 
-            <div className="home-lists">
-              <section className="workspace-reports home-reports" aria-labelledby="home-reports-title">
-                <div className="solutions-heading">
-                  <h2 id="home-reports-title">My submitted reports</h2>
-                  {all.length > recentLimit && (
-                    <button className="text-button" type="button" onClick={openAllReports}>
-                      See all ({all.length})
-                    </button>
-                  )}
-                </div>
+            {/* Placeholder: the knowledge bank (how others solved similar problems) comes later. */}
+            <button
+              className="workspace-card home-explore home-action"
+              type="button"
+              aria-disabled="true"
+              aria-describedby="home-explore-soon"
+            >
+              <span className="workspace-document" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor"
+                  strokeWidth="2" strokeLinecap="round">
+                  <circle cx="11" cy="11" r="6.5" />
+                  <path d="M16 16l4.5 4.5" />
+                </svg>
+              </span>
+              <span className="workspace-card-copy">
+                <strong>
+                  Explore solutions
+                  <span id="home-explore-soon" className="image-flow-suggested">
+                    Coming soon
+                  </span>
+                </strong>
+                <span>Search how others solved similar problems.</span>
+              </span>
+              <span aria-hidden="true">→</span>
+            </button>
 
-                {reports.kind === 'loading' && (
-                  <p className="workspace-report-empty" role="status">
-                    Loading your reports…
-                  </p>
-                )}
-                {reports.kind === 'error' && (
-                  <p className="workspace-report-empty" role="alert">
-                    Could not load your reports.
-                  </p>
-                )}
-                {reports.kind === 'loaded' && all.length === 0 && (
-                  <p className="workspace-report-empty" role="status">
-                    No reports yet. Your first one starts with "New deviation".
-                  </p>
-                )}
-                <ReportList
-                  id="home-reports-list"
-                  reports={recent}
-                  projects={projects}
-                  onOpen={openReportDetail}
-                />
-              </section>
-
-              {/* Cases a colleague (or you) made you case officer for: you follow them up. */}
-              {assigned.length > 0 && (
-                <section
-                  className="workspace-reports home-reports"
-                  aria-labelledby="home-assigned-title"
-                >
-                  <div className="solutions-heading">
-                    <h2 id="home-assigned-title">Assigned to me</h2>
-                  </div>
-                  <ReportList
-                    id="home-assigned-list"
-                    reports={assigned}
-                    projects={projects}
-                    onOpen={openReportDetail}
-                  />
-                </section>
+            {/* Cases a colleague (or you) made you case officer for: you follow them up. */}
+            <section
+              className="workspace-reports home-reports"
+              aria-labelledby="home-assigned-title"
+            >
+              <div className="solutions-heading">
+                <h2 id="home-assigned-title">Assigned to me</h2>
+              </div>
+              {reports.kind === 'loaded' && assigned.length === 0 && (
+                <p className="workspace-report-empty" role="status">
+                  Nothing is assigned to you right now.
+                </p>
               )}
-            </div>
+              <ReportList
+                id="home-assigned-list"
+                reports={assigned}
+                projects={projects}
+                onOpen={openReportDetail}
+              />
+            </section>
+
+            <section className="workspace-reports home-reports" aria-labelledby="home-reports-title">
+              <div className="solutions-heading">
+                <h2 id="home-reports-title">My submitted reports</h2>
+                {all.length > recentLimit && (
+                  <button className="text-button" type="button" onClick={openAllReports}>
+                    See all ({all.length})
+                  </button>
+                )}
+              </div>
+
+              {reports.kind === 'loading' && (
+                <p className="workspace-report-empty" role="status">
+                  Loading your reports…
+                </p>
+              )}
+              {reports.kind === 'error' && (
+                <p className="workspace-report-empty" role="alert">
+                  Could not load your reports.
+                </p>
+              )}
+              {reports.kind === 'loaded' && all.length === 0 && (
+                <p className="workspace-report-empty" role="status">
+                  No reports yet. Your first one starts with "New deviation".
+                </p>
+              )}
+              <ReportList
+                id="home-reports-list"
+                reports={recent}
+                projects={projects}
+                onOpen={openReportDetail}
+              />
+            </section>
           </div>
 
           <p className="home-legacy">

@@ -12,6 +12,7 @@ import { useProjects } from './data'
 import type { DetailSuggestions } from './details'
 import { earlierPlaces } from './location'
 import NewCaseImages, { ImagePreview, type PickedImage } from './NewCaseImages'
+import NewCaseText from './NewCaseText'
 import NewCaseVoice from './NewCaseVoice'
 import { photoAccept, photoProblem } from './photoCheck'
 import ProjectPicker from './ProjectPicker'
@@ -43,17 +44,25 @@ type NewReportProps = {
 /** "New case", then the shared steps (Add details, Review and send, Report sent). */
 type Step = 'start' | ReportStep
 
-/** A report starts from images or from a voice note (one of them). */
-type Mode = 'image' | 'voice'
+/** A report starts from images, a voice note or a typed description (one of them). */
+type Mode = 'image' | 'voice' | 'text'
+
+const modes: Mode[] = ['image', 'voice', 'text']
+
+const switchLabels: Record<Mode, string> = {
+  image: 'Switch to images',
+  voice: 'Switch to voice note',
+  text: 'Switch to typing',
+}
 
 // Most images on one report. Keep in sync with the backend's attachment limit per deviation.
 const maxImages = 5
 
-// Required fields on "New case": the image or voice note, title, category, date.
+// Required fields on "New case": the image, voice note or description, title, category, date.
 // (The project is pre-selected, so it isn't counted.)
 const ownTotal = 4
 
-// How much of a long transcript to show in the review summary.
+// How much of a long transcript or description to show in the review summary.
 const reviewTranscriptLength = 200
 
 /** The current local time in the format a datetime-local input uses: "2026-12-08T14:05". */
@@ -75,9 +84,9 @@ function audioExtension(clip: Blob) {
 }
 
 /**
- * A new report. "New case" collects the project (pre-selected), an image or a voice note,
- * the title and category (both suggested from the image or transcript) and the date.
- * The details (incl. where on site and urgency) and "Review and send" are the shared
+ * A new report. "New case" collects the project (pre-selected), an image, a voice note or a
+ * typed description, the title and category (both suggested from the image or text) and the
+ * date. The details (incl. where on site and urgency) and "Review and send" are the shared
  * ReportSteps.
  * The rule for suggestions: what the user chose or typed is never overwritten, and
  * suggestions from an image or recording that was removed are taken away again.
@@ -110,6 +119,9 @@ export default function NewReport({ earlierReports, onExit, onFinish }: NewRepor
   const [transcriptionFailed, setTranscriptionFailed] = useState(false)
   const [keptEditedTranscript, setKeptEditedTranscript] = useState(false)
 
+  // Typed description
+  const [typedText, setTypedText] = useState('')
+
   // The answers on the shared steps, kept here so going back loses nothing.
   const [draft, setDraft] = useState<ReportDraft>(emptyReportDraft)
   // Discipline and phase suggested by the analysis (empty until something is analysed).
@@ -122,7 +134,7 @@ export default function NewReport({ earlierReports, onExit, onFinish }: NewRepor
   const analysisRun = useRef(0)
   const transcriptionRun = useRef(0)
   const transcriptEdited = useRef(false)
-  // The transcript that was analysed last.
+  // The transcript or description that was analysed last.
   const analysedText = useRef('')
   // The latest values, for answers that arrive after an await (updated after each render).
   const latest = useRef({ title, titleSuggested, category, categorySuggested, detailSuggestions })
@@ -134,6 +146,7 @@ export default function NewReport({ earlierReports, onExit, onFinish }: NewRepor
   const projectName = Array.isArray(projects)
     ? projects.find((project) => project.id === projectId)?.name
     : undefined
+  const isMostRecentProject = projectId !== null && projectId === earlierReports[0]?.project_id
 
   // Move focus to the heading when "New case" opens, so screen readers announce it.
   useEffect(() => {
@@ -150,9 +163,10 @@ export default function NewReport({ earlierReports, onExit, onFinish }: NewRepor
     }
   }, [])
 
-  const hasMedia = mode === 'image' ? images.length > 0 : mode === 'voice' && transcript.trim() !== ''
+  /** The text sent with the report: the transcript or the typed description. */
+  const description = mode === 'voice' ? transcript.trim() : mode === 'text' ? typedText.trim() : ''
+  const hasMedia = mode === 'image' ? images.length > 0 : description !== ''
   const ownFilled = [hasMedia, title.trim(), category, occurredAt].filter(Boolean).length
-  const isMostRecentProject = projectId !== null && projectId === earlierReports[0]?.project_id
 
   // ------------------------------------------------------------------------------------
   // Suggestions
@@ -206,8 +220,8 @@ export default function NewReport({ earlierReports, onExit, onFinish }: NewRepor
     setDraft((draftNow) => applySuggestion(draftNow, suggestion))
   }
 
-  /** The transcript was edited after it was analysed: update the suggested details (not the
-   * title or category, which the user can already see and change). */
+  /** The transcript or description was edited after it was analysed: update the suggested
+   * details (not the title or category, which the user can already see and change). */
   async function refreshDetailSuggestions(text: string) {
     analysedText.current = text
     const run = ++analysisRun.current
@@ -265,7 +279,7 @@ export default function NewReport({ earlierReports, onExit, onFinish }: NewRepor
 
     if (rest.length === 0) {
       stopAnalysis()
-      setMode(null) // back to the two tiles
+      setMode(null) // back to the tiles
     } else if (index === 0) {
       // The suggestions came from the first image: start again from the new first one.
       const next = rest[0].original ?? rest[0].file
@@ -332,44 +346,71 @@ export default function NewReport({ earlierReports, onExit, onFinish }: NewRepor
   }
 
   // ------------------------------------------------------------------------------------
-  // Switching between image and voice note (one of them per report)
+  // Typed description
+
+  /** Suggest the title, category and details from the typed text: on ✓, or when the user
+   * leaves the text box. Skipped if this exact text was already analysed. */
+  function suggestFromTypedText() {
+    const text = typedText.trim()
+    if (!text || text === analysedText.current) return
+    analysedText.current = text
+    void suggestFrom(() => analyseText(text))
+  }
+
+  // ------------------------------------------------------------------------------------
+  // Switching between images, voice note and typing (one of them per report)
+
+  /** Removes the images, voice note and typed text, and their suggestions. */
+  function clearMedia() {
+    setImages([])
+    setMarkingId(null)
+    resetVoice()
+    setTypedText('')
+    stopAnalysis()
+  }
 
   function chooseImages() {
     setMediaError('')
-    if (mode === 'voice') {
-      resetVoice()
-      stopAnalysis()
-      setMode(null)
+    if (mode !== null && mode !== 'image') {
+      clearMedia()
+      setMode(null) // back to the tiles until an image is picked
     }
     fileInput.current?.click()
   }
 
   function chooseVoice() {
     setMediaError('')
-    if (mode === 'image') {
-      setImages([])
-      setMarkingId(null)
-      stopAnalysis()
-    }
+    if (mode !== null && mode !== 'voice') clearMedia()
     setMode('voice')
   }
 
-  /** Switches straight to the other one. Removes the images or voice note (asks first if there is one). */
-  function switchMode() {
-    if (mode === 'image') chooseVoice()
-    else chooseImages()
+  function chooseText() {
+    setMediaError('')
+    if (mode !== null && mode !== 'text') clearMedia()
+    setMode('text')
+  }
+
+  const chooseMode: Record<Mode, () => void> = {
+    image: chooseImages,
+    voice: chooseVoice,
+    text: chooseText,
   }
 
   function handleNext(event: FormEvent<HTMLFormElement>) {
     event.preventDefault() // the browser already checked the project, title and category
     if (!hasMedia) {
       setMediaError(
-        mode === 'voice' ? 'Record a voice note, or type what happened.' : 'Add an image or a voice note.',
+        mode === 'voice'
+          ? 'Record a voice note, or type what happened.'
+          : mode === 'text'
+            ? 'Describe what happened.'
+            : 'Add an image, a voice note or a description.',
       )
       return
     }
-    const text = transcript.trim()
-    if (mode === 'voice' && text !== analysedText.current) void refreshDetailSuggestions(text)
+    if ((mode === 'voice' || mode === 'text') && description !== analysedText.current) {
+      void refreshDetailSuggestions(description)
+    }
     setStep('details')
   }
 
@@ -378,9 +419,10 @@ export default function NewReport({ earlierReports, onExit, onFinish }: NewRepor
   const placeSuggestions = earlierPlaces(earlierReports, projectId)
 
   if (step !== 'start') {
-    const text = transcript.trim()
-    const shortTranscript =
-      text.length > reviewTranscriptLength ? `${text.slice(0, reviewTranscriptLength)}…` : text
+    const shortDescription =
+      description.length > reviewTranscriptLength
+        ? `${description.slice(0, reviewTranscriptLength)}…`
+        : description
 
     return (
       <ReportSteps
@@ -395,7 +437,7 @@ export default function NewReport({ earlierReports, onExit, onFinish }: NewRepor
           projectId,
           title,
           occurredAt,
-          description: mode === 'voice' ? text : undefined,
+          description: mode === 'voice' || mode === 'text' ? description : undefined,
         }}
         uploads={
           mode === 'image'
@@ -426,17 +468,17 @@ export default function NewReport({ earlierReports, onExit, onFinish }: NewRepor
               <dd>{title}</dd>
               <dt>Date and time</dt>
               <dd>{formatOccurredAt(occurredAt)}</dd>
-              {mode === 'voice' && shortTranscript && (
+              {(mode === 'voice' || mode === 'text') && shortDescription && (
                 <>
-                  <dt>Transcript</dt>
-                  <dd>{shortTranscript}</dd>
+                  <dt>{mode === 'voice' ? 'Transcript' : 'Description'}</dt>
+                  <dd>{shortDescription}</dd>
                 </>
               )}
             </dl>
           </>
         }
         onEditStart={() => setStep('start')}
-        editStartLabel="Edit project, image or voice note, title, category and date"
+        editStartLabel="Edit project, image, voice note or description, title, category and date"
         ownFilled={ownFilled}
         ownTotal={ownTotal}
         ownSteps={1}
@@ -463,7 +505,8 @@ export default function NewReport({ earlierReports, onExit, onFinish }: NewRepor
         New case
       </h1>
       <p className="workspace-intro">
-        Add an image or a voice note. Turnip suggests the title, category and details for you.
+        Add an image, a voice note or a description. Turnip suggests the title, category and
+        details for you.
       </p>
 
       <input
@@ -485,31 +528,59 @@ export default function NewReport({ earlierReports, onExit, onFinish }: NewRepor
 
         <section className="new-case-media" aria-labelledby="new-case-media-title">
           <h2 id="new-case-media-title" className="new-case-media-title">
-            {mode !== null && markingId === null && (
-            <button
-              className="switch-mode-button"
-              type="button"
-              disabled={isRecorderBusy}
-              onClick={switchMode}
-            >
-              {mode === 'image' ? 'Switch to voice note' : 'Switch to images'}
-            </button>
-          )}
+            {mode === 'image'
+              ? 'Images'
+              : mode === 'voice'
+                ? 'Voice note'
+                : mode === 'text'
+                  ? 'Description'
+                  : 'Image, voice note or description'}
+            {mode === 'image' && (
+              <span className="image-flow-count">
+                {' '}
+                ({images.length} of {maxImages})
+              </span>
+            )}
           </h2>
+
+          {mode !== null && markingId === null && (
+            <div className="switch-mode-row">
+              {modes
+                .filter((other) => other !== mode)
+                .map((other) => (
+                  <button
+                    key={other}
+                    className="switch-mode-button"
+                    type="button"
+                    disabled={isRecorderBusy}
+                    onClick={chooseMode[other]}
+                  >
+                    {switchLabels[other]}
+                  </button>
+                ))}
+            </div>
+          )}
 
           {mode === null && (
             <div className="new-case-tiles">
               <button className="workspace-card image-card new-case-tile" type="button" onClick={chooseImages}>
                 <span className="workspace-card-copy">
                   <strong>Add an image</strong>
-                  <span>A photo, a screenshot or a marked-up drawing. You can pick several.</span>
+                  <span>A photo, a screenshot or a marked-up drawing.</span>
                 </span>
                 <span aria-hidden="true">→</span>
               </button>
               <button className="workspace-card image-card new-case-tile" type="button" onClick={chooseVoice}>
                 <span className="workspace-card-copy">
                   <strong>Add a voice note</strong>
-                  <span>Say what happened and where. Turnip writes it down for you.</span>
+                  <span>Say what happened. Turnip writes it down.</span>
+                </span>
+                <span aria-hidden="true">→</span>
+              </button>
+              <button className="workspace-card image-card new-case-tile" type="button" onClick={chooseText}>
+                <span className="workspace-card-copy">
+                  <strong>Type it out</strong>
+                  <span>Describe what happened in your own words.</span>
                 </span>
                 <span aria-hidden="true">→</span>
               </button>
@@ -554,7 +625,16 @@ export default function NewReport({ earlierReports, onExit, onFinish }: NewRepor
             />
           )}
 
-          {isAnalysing && (
+          {mode === 'text' && (
+            <NewCaseText
+              value={typedText}
+              isAnalysing={isAnalysing}
+              onChange={setTypedText}
+              onSuggest={suggestFromTypedText}
+            />
+          )}
+
+          {isAnalysing && mode !== 'text' && (
             <p className="image-flow-processing" role="status">
               <span className="image-flow-spinner" aria-hidden="true" />
               Preparing suggestions…
@@ -566,7 +646,6 @@ export default function NewReport({ earlierReports, onExit, onFinish }: NewRepor
               {mediaError}
             </p>
           )}
-
         </section>
 
         <div className="login-field">

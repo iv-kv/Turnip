@@ -27,8 +27,9 @@ type CaseDetailsFormProps = {
 }
 
 /**
- * Step "Add details" for design deviations: discipline, design phase, where on site
- * (optional), urgency (saved as probability × consequence), regulation and a note.
+ * Step "Add details" for design deviations. The required fields come first (discipline,
+ * design phase, urgency, saved as probability × consequence), then the optional ones
+ * (where on site, regulation and a note).
  */
 export default function CaseDetailsForm({
   value,
@@ -108,8 +109,6 @@ export default function CaseDetailsForm({
           </select>
         </div>
 
-        <WhereOnSite value={site} onChange={onSiteChange} suggestions={placeSuggestions} />
-
         <UrgencyPicker
           probability={value.probability}
           consequence={value.consequence}
@@ -120,8 +119,12 @@ export default function CaseDetailsForm({
           error={riskError}
         />
 
+        <WhereOnSite value={site} onChange={onSiteChange} suggestions={placeSuggestions} />
+
         <div className="login-field">
-          <label htmlFor="case-regulation">Regulation deviated from (optional)</label>
+          <label htmlFor="case-regulation">
+            Regulation deviated from <span className="field-optional">(optional)</span>
+          </label>
           <input
             id="case-regulation"
             type="text"
@@ -133,7 +136,9 @@ export default function CaseDetailsForm({
         </div>
 
         <div className="login-field">
-          <label htmlFor="case-note">Additional note (optional)</label>
+          <label htmlFor="case-note">
+            Additional note <span className="field-optional">(optional)</span>
+          </label>
           <textarea
             id="case-note"
             rows={3}

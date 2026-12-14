@@ -105,8 +105,9 @@
 }
 
 .image-flow-ring span {
-  font-size: .75rem;
+  font-size: .625rem;
   font-weight: 600;
+  line-height: 1;
 }
 
 /* Form */
@@ -250,14 +251,14 @@
   width: 100%;
   min-height: 3rem;
   padding: 0 3rem 0 1rem;
-  border: 1px solid transparent; /* same size before and after choosing */
+  border: 1px solid #9aa596;
   border-radius: 0.75rem;
-  background-color: #9aa596;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='12' viewBox='0 0 16 12'%3E%3Cpath d='M1 1h14L8 11z' fill='%23ffffff' stroke='%23ffffff' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-color: #fff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='12' viewBox='0 0 16 12'%3E%3Cpath d='M1 1h14L8 11z' fill='%23365747' stroke='%23365747' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 1rem center;
   background-size: 1rem auto;
-  color: #ffffff;
+  color: #1e2822;
   font: inherit;
   font-size: 1.05rem;
   cursor: pointer;
@@ -265,7 +266,7 @@
 
 /* "Choose…" is white too, like in the design. */
 .workspace-main .login-field select:invalid {
-  color: #ffffff;
+  color: #6b736a;
 }
 
 /* After an option is chosen: white field with the same border as the text fields. */
@@ -447,6 +448,7 @@
 
 .image-flow-pill:hover span {
   border-color: #365747;
+  background: #e3eadf;
 }
 
 .image-flow-pill input:checked + span {
@@ -484,6 +486,7 @@
 
 .image-flow-option:hover .image-flow-option-copy {
   border-color: #365747;
+  background: #e3eadf;
 }
 
 .image-flow-option input:checked + .image-flow-option-copy {
@@ -951,4 +954,130 @@
 .switch-mode-button:focus-visible {
   outline: 2px solid #3d574a;
   outline-offset: 3px;
+}
+
+/* Three tiles side by side, stacking on small screens */
+.new-case-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.switch-mode-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.switch-mode-row .switch-mode-button {
+  margin-bottom: 0;
+}
+
+/* Typed description: white box with the ✓ inside, bottom right */
+.new-case-text {
+  display: flex;
+  flex-direction: column;
+  padding: 16px 16px 12px 20px;
+  background: #fff;
+  border: 1px solid rgba(154, 165, 150, 1);
+  border-radius: 16px;
+}
+
+.new-case-text:focus-within {
+  border-color: #3d574a;
+}
+
+.new-case-text textarea {
+  width: 100%;
+  min-height: 140px;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+
+.new-case-text-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.new-case-text-hint {
+  font-size: 0.875em;
+  color: #6b736a;
+}
+
+.new-case-text-check {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 50%;
+  background: #3d574a;
+  color: #fff;
+  cursor: pointer;
+}
+
+.new-case-text-check svg {
+  width: 20px;
+  height: 20px;
+}
+
+.new-case-text-check:disabled {
+  background: rgba(154, 165, 150, 1);
+  cursor: default;
+}
+
+.new-case-text-check:focus-visible {
+  outline: 2px solid #3d574a;
+  outline-offset: 3px;
+}
+
+/* Tiles: always one per row, full width */
+.new-case-tiles {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+/* New case tiles: same look as the urgency cards */
+.new-case-tiles .new-case-tile {
+  background: #fff;
+  border: 1px solid #cbd6c9;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.new-case-tiles .new-case-tile:hover,
+.new-case-tiles .new-case-tile:focus-visible {
+  background: #e3eadf;
+  border-color: #365747;
+}
+
+/* Short dark flash while clicking */
+.new-case-tiles .new-case-tile:active,
+.new-case-tiles .new-case-tile:active * {
+  background: #365747;
+  color: #fff;
+}
+
+.new-case-tiles .new-case-tile:focus-visible {
+  outline: 2px solid #365747;
+  outline-offset: 3px;
+}
+
+.field-optional {
+  font-weight: 400;
+  color: #6b736a;
+}
+
+.urgency-picker legend {
+  margin-bottom: 12px;
 }

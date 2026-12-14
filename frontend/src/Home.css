@@ -328,3 +328,151 @@
   background: #f9dcd8;
   color: #8a2116;
 }
+
+/* Home: fills the screen under the header, nothing scrolls except the lists themselves */
+/* More empty space at the bottom of the screen, so the boxes end higher up */
+.workspace-main.home-main:has(.home-columns) {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  max-width: 1280px;
+  height: calc(100dvh - 72px);
+  padding-top: 32px;
+  padding-bottom: 16px;
+}
+
+.workspace-main.home-main:has(.home-columns) h1 {
+  margin: 0;
+}
+
+.home-main:has(.home-columns) .workspace-intro {
+  margin: 4px 0 24px;
+}
+
+.home-columns {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 24px;
+}
+
+/* A shorter "New deviation" card leaves more room for the lists */
+.home-columns .home-new {
+  margin: 0;
+  min-height: 0;
+  padding-top: 24px;
+  padding-bottom: 24px;
+}
+
+/* List boxes fill their space; the list inside scrolls if it is longer */
+.home-columns .home-reports {
+  box-sizing: border-box;
+  min-height: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.home-columns .home-report-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.home-main:has(.home-columns) .home-legacy {
+  margin: 12px 0 0;
+  font-size: 0.875rem;
+}
+
+/* Small screens: one column, normal page scrolling */
+@media (max-width: 900px) {
+  .workspace-main.home-main:has(.home-columns) {
+    height: auto;
+  }
+
+  .home-columns {
+    grid-template-columns: 1fr;
+  }
+
+  .home-columns .home-report-list {
+    overflow-y: visible;
+  }
+}
+
+/* Less space above the headings in the white boxes */
+.home-columns .home-reports {
+  padding-top: 20px;
+}
+
+.home-columns .solutions-heading {
+  margin-top: 0;
+}
+
+.home-columns .solutions-heading h2 {
+  margin-top: 0;
+}
+
+.workspace-main.home-main .home-legacy {
+  margin: 52px 0 0;
+  font-size: 0.75rem;
+}
+
+/* New deviation: the arrow slides right, the card lifts a little, the + turns */
+.home-action {
+  transition: transform 200ms ease, box-shadow 200ms ease, background-color 200ms ease;
+}
+
+.home-action > span:last-child,
+.home-new .workspace-document {
+  transition: transform 250ms ease;
+}
+
+.home-action:is(:hover, :focus-visible) {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(30, 40, 34, 0.18);
+}
+
+.home-action:is(:hover, :focus-visible) > span:last-child {
+  transform: translateX(6px);
+}
+
+.home-action:is(:hover, :focus-visible) .workspace-document {
+  transform: scale(1.08);
+}
+
+.home-action:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 8px rgba(30, 40, 34, 0.15);
+}
+
+/* People who turn off animations in their system settings get a still card */
+@media (prefers-reduced-motion: reduce) {
+  .home-action,
+  .home-action > span:last-child,
+  .home-action .workspace-document {
+    transition: none;
+  }
+}
+
+/* Explore solutions: light version of the New deviation card */
+.home-explore {
+  margin: 0;
+  background: #e3eadf;
+  border: 1px solid #cbd6c9;
+  color: #1e2822;
+  cursor: pointer;
+}
+
+.home-explore strong {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.home-explore .image-flow-suggested {
+  margin-left: 0;
+}

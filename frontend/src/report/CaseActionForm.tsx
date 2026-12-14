@@ -146,7 +146,9 @@ export default function CaseActionForm({
 
         {/* 4. Follow-up actions (optional): who does what, by when. */}
         <fieldset className="image-flow-group">
-          <legend>Follow-up actions (optional)</legend>
+                    <legend>
+            Follow-up actions <span className="field-optional">(optional)</span>
+          </legend>
 
           {value.actions.length > 0 && (
             <ul className="image-flow-actions">

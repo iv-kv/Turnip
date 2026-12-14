@@ -13,7 +13,7 @@ type UrgencyPickerProps = {
  * "How urgent is it?": three choices instead of the risk matrix, because people on site
  * think in what has to happen next, not in risk scores. Each choice is saved as a fixed
  * probability × consequence (see urgencyRisk in options.ts), so older reports and filters
- * keep working.
+ * keep working. Required, but not marked: only optional fields say "(optional)".
  */
 export default function UrgencyPicker({
   probability,
@@ -26,9 +26,7 @@ export default function UrgencyPicker({
 
   return (
     <fieldset className="image-flow-group urgency-picker">
-      <legend>
-        How urgent is it? <span className="image-flow-required" aria-hidden="true">*</span>
-      </legend>
+      <legend>How urgent is it?</legend>
 
       <div className="image-flow-options">
         {urgencyOptions.map((option) => (

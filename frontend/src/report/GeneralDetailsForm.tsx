@@ -18,8 +18,8 @@ type GeneralDetailsFormProps = {
 
 /**
  * "Add details" for every category except design deviations (process / communication,
- * commercial, IT / tools, HSE / conduct, unspecified): where on site (optional), urgency
- * and an optional note (which can say who or what is involved).
+ * commercial, IT / tools, HSE / conduct, unspecified): urgency (required) first, then
+ * where on site and an optional note (which can say who or what is involved).
  */
 export default function GeneralDetailsForm({
   value,
@@ -46,11 +46,9 @@ export default function GeneralDetailsForm({
 
   return (
     <>
-      <p className="workspace-intro">Tell us where it is and how urgent it is.</p>
+      <p className="workspace-intro">Tell us how urgent it is and where it is.</p>
 
       <form className="image-flow-form" onSubmit={handleSubmit}>
-        <WhereOnSite value={site} onChange={onSiteChange} suggestions={placeSuggestions} />
-
         {/* Urgency has no default on purpose, like on the design details step. */}
         <UrgencyPicker
           probability={value.probability}
@@ -62,8 +60,12 @@ export default function GeneralDetailsForm({
           error={riskError}
         />
 
+        <WhereOnSite value={site} onChange={onSiteChange} suggestions={placeSuggestions} />
+
         <div className="login-field">
-          <label htmlFor="general-details-note">Additional note (optional)</label>
+          <label htmlFor="general-details-note">
+            Additional note <span className="field-optional">(optional)</span>
+          </label>
           <textarea
             id="general-details-note"
             rows={3}
