@@ -187,7 +187,7 @@ export default function ReportDetail({
           {report.discipline && labelOf(disciplineOptions, report.discipline)}
         </Field>
         <Field label="Design phase">{report.phase && labelOf(phaseOptions, report.phase)}</Field>
-        <Field label="Risk">{risk}</Field>
+        <Field label="Urgency">{risk}</Field>
         <Field label="Regulation">{report.regulation}</Field>
       </DetailSection>
 

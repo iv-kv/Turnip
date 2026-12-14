@@ -38,13 +38,44 @@ export const riskLevels: { value: RiskLevel; label: string }[] = [
   { value: 3, label: 'High' },
 ]
 
-function levelLabel(level: RiskLevel) {
-  return riskLevels.find((item) => item.value === level)?.label ?? String(level)
+/** What has to happen next. Replaces the risk matrix on "Add details". */
+export type Urgency = 'later' | 'soon' | 'stop'
+
+export const urgencyOptions: { value: Urgency; label: string; hint: string }[] = [
+  {
+    value: 'later',
+    label: 'Log for later',
+    hint: 'Safe to keep working. Review it at the next team meeting.',
+  },
+  {
+    value: 'soon',
+    label: 'Fix soon',
+    hint: 'Work can continue with caution, but it needs a fix today.',
+  },
+  {
+    value: 'stop',
+    label: 'Stop & escalate',
+    hint: 'Unsafe to continue. Needs a supervisor right away.',
+  },
+]
+
+/** How each urgency is saved: the backend still stores probability × consequence. */
+export function urgencyRisk(urgency: Urgency): { probability: RiskLevel; consequence: RiskLevel } {
+  const level: RiskLevel = urgency === 'later' ? 1 : urgency === 'soon' ? 2 : 3
+  return { probability: level, consequence: level }
 }
 
-/** "Probability Medium × Consequence High", for summaries. */
+/** The urgency of saved risk levels. Older reports (any square of the old 3×3 matrix) are
+ * grouped by score, like the matrix colours: 2–3 low, 4 medium, 5–6 high. */
+export function urgencyOf(probability: RiskLevel, consequence: RiskLevel): Urgency {
+  const score = probability + consequence
+  return score <= 3 ? 'later' : score === 4 ? 'soon' : 'stop'
+}
+
+/** "Fix soon", for summaries and the report page. */
 export function describeRisk(probability: RiskLevel, consequence: RiskLevel) {
-  return `Probability ${levelLabel(probability)} × Consequence ${levelLabel(consequence)}`
+  const urgency = urgencyOf(probability, consequence)
+  return urgencyOptions.find((option) => option.value === urgency)?.label ?? ''
 }
 
 export type CauseCategory = 'coordination' | 'regulation' | 'input_data' | 'modelling' | 'other'

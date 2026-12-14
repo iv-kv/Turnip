@@ -11,6 +11,7 @@ import {
   generalRequiredFields,
   type GeneralDetails,
 } from './details'
+import { emptySitePlace, type SitePlace } from './location'
 import {
   detailsFilled,
   emptyCaseAction,
@@ -24,12 +25,15 @@ import {
 export type ReportDraft = {
   details: CaseDetails
   generalDetails: GeneralDetails
+  /** Where on site (optional), asked on "Add details" for every category. */
+  site: SitePlace
   action: CaseAction
 }
 
 export const emptyReportDraft: ReportDraft = {
   details: emptyCaseDetails,
   generalDetails: emptyGeneralDetails,
+  site: emptySitePlace,
   action: emptyCaseAction,
 }
 
@@ -56,7 +60,7 @@ type ProgressInput = {
   /** Required fields the flow's own steps have filled in, and how many there are. */
   ownFilled: number
   ownTotal: number
-  /** How many own steps the flow has before the shared ones (image: 1, voice: 2). */
+  /** How many own steps the flow has before the shared ones (the "New case" screen: 1). */
   ownSteps: number
   /** Steps completed so far, counting the flow's own steps. */
   completedSteps: number

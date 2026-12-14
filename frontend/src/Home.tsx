@@ -10,11 +10,7 @@ import {
   type User,
 } from './api'
 import ConnectedSystems from './ConnectedSystems'
-import ImageFlow from './ImageFlow'
-import type { ReportLocation } from './report/location'
-import LocationStep from './report/LocationStep'
-import { LocationSummary } from './report/LocationSummary'
-import VoiceFlow from './report/VoiceFlow'
+import NewReport from './report/NewReport'
 import ReportDetail from './report/ReportDetail'
 import { useToast } from './toast/toastContext'
 import './Workspace.css'
@@ -34,10 +30,7 @@ type ReportsState =
 
 type View =
   | 'home'
-  | 'location'
-  | 'new'
-  | 'image'
-  | 'voice'
+  | 'new' // a new report: "New case", details, review and send
   | 'profile'
   | 'reports'
   | 'report'
@@ -85,8 +78,8 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
   // The report opened from a list, and where its Back button returns to.
   const [openReportId, setOpenReportId] = useState<Deviation['id'] | null>(null)
   const [reportBackTo, setReportBackTo] = useState<'home' | 'reports'>('home')
-  // New report: project and place from the location screen, passed on to the chosen flow.
-  const [newLocation, setNewLocation] = useState<ReportLocation | null>(null)
+  // A new key for each new report, so it starts empty.
+  const [newReportKey, setNewReportKey] = useState(0)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const hasOpened = useRef(false)
   const toast = useToast()
@@ -173,6 +166,11 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
     setReportsBackTo(backTo)
     setPage(0)
     setView('reports')
+  }
+
+  function startNewReport() {
+    setNewReportKey((key) => key + 1)
+    setView('new')
   }
 
   function openReportDetail(id: Deviation['id']) {
@@ -289,66 +287,11 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
             Sign out
           </button>
         </main>
-      ) : view === 'location' ? (
-        <LocationStep
-          initial={newLocation}
-          earlierReports={all}
-          backLabel="Back to home"
-          onBack={() => setView('home')}
-          onNext={(location) => {
-            setNewLocation(location)
-            setView('new')
-          }}
-        />
       ) : view === 'new' ? (
-        <main className="workspace-main home-main" aria-labelledby="new-title">
-          <button className="text-button login-back" type="button" onClick={() => setView('location')}>
-            <span aria-hidden="true">←</span> Back
-          </button>
-          <h1 id="new-title" ref={headingRef} tabIndex={-1}>
-            New deviation
-          </h1>
-          <p className="workspace-intro">How do you want to report?</p>
-          {newLocation && (
-            <LocationSummary location={newLocation} onChange={() => setView('location')} />
-          )}
-          <div className="workspace-actions">
-            <button
-              className="workspace-card workspace-card-primary image-card image-card-start"
-              type="button"
-              onClick={() => setView('voice')}
-            >
-              <span className="workspace-card-copy">
-                <strong>Voice note</strong>
-                <span>Record what happened, and Turnip writes it down for you.</span>
-              </span>
-              <span aria-hidden="true">→</span>
-            </button>
-            <button
-              className="workspace-card workspace-card-primary image-card image-card-start"
-              type="button"
-              onClick={() => setView('image')}
-            >
-              <span className="workspace-card-copy">
-                <strong>Image</strong>
-                <span>Start from a photo, screenshot or marked-up drawing.</span>
-              </span>
-              <span aria-hidden="true">→</span>
-            </button>
-          </div>
-        </main>
-      ) : view === 'voice' && newLocation ? (
-        <VoiceFlow
-          location={newLocation}
-          earlierReports={all}
-          onExit={() => setView('new')}
-          onFinish={() => setView('home')}
-        />
-      ) : view === 'image' && newLocation ? (
-        <ImageFlow
-          location={newLocation}
-          earlierReports={all}
-          onExit={() => setView('new')}
+        <NewReport
+          key={newReportKey}
+          earlierReports={newestFirst([...all, ...assigned])}
+          onExit={() => setView('home')}
           onFinish={() => setView('home')}
         />
       ) : view === 'reports' ? (
@@ -451,10 +394,7 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
             <button
               className="workspace-card workspace-card-primary home-new"
               type="button"
-              onClick={() => {
-                setNewLocation(null) // a new report starts with an empty location screen
-                setView('location')
-              }}
+              onClick={startNewReport}
             >
               <span className="workspace-document" aria-hidden="true">＋</span>
               <span className="workspace-card-copy">

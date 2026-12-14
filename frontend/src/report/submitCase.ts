@@ -5,7 +5,7 @@ import {
   type CreateDeviationInput,
   type Deviation,
 } from '../api'
-import type { CaseCategory } from './categories'
+import { savedCategory, type CaseCategory } from './categories'
 import { savedCause, type CaseAction, type CaseDetails } from './options'
 import type { ReportSource } from './sources'
 
@@ -54,7 +54,7 @@ export function toCreateInput(fields: CaseFields): CreateDeviationInput {
     latitude: fields.latitude ?? undefined,
     longitude: fields.longitude ?? undefined,
     source: fields.source,
-    category: fields.category || undefined,
+    category: savedCategory(fields.category ?? ''),
     involved: text(fields.involved),
     occurred_at: Number.isNaN(occurredAt.getTime()) ? undefined : occurredAt.toISOString(),
     discipline: details.discipline || undefined,
