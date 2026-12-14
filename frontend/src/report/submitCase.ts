@@ -5,7 +5,7 @@ import {
   type CreateDeviationInput,
   type Deviation,
 } from '../api'
-import type { CaseCategory } from './categories'
+import { savedCategory, type CaseCategory } from './categories'
 import { savedCause, type CaseAction, type CaseDetails } from './options'
 import type { ReportSource } from './sources'
 
@@ -17,6 +17,10 @@ type CaseFields = {
   title: string
   /** When it happened, as a local "YYYY-MM-DDTHH:mm" or an ISO 8601 string. */
   occurredAt: string
+  /** Where on site, in words. */
+  location?: string
+  latitude?: number | null
+  longitude?: number | null
   source?: ReportSource
   category?: CaseCategory | ''
   /** Who or what is involved (categories other than design). */
@@ -46,8 +50,11 @@ export function toCreateInput(fields: CaseFields): CreateDeviationInput {
     title: fields.title.trim(),
     description: text(fields.description),
     additional_note: notes.length > 0 ? notes.join('\n\n') : undefined,
+    location: text(fields.location),
+    latitude: fields.latitude ?? undefined,
+    longitude: fields.longitude ?? undefined,
     source: fields.source,
-    category: fields.category || undefined,
+    category: savedCategory(fields.category ?? ''),
     involved: text(fields.involved),
     occurred_at: Number.isNaN(occurredAt.getTime()) ? undefined : occurredAt.toISOString(),
     discipline: details.discipline || undefined,

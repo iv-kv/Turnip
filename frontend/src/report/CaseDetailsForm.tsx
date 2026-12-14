@@ -1,14 +1,15 @@
 import { useState, type FormEvent } from 'react'
-import RiskMatrix from './RiskMatrix'
 import type { DetailSuggestions } from './details'
+import type { SitePlace } from './location'
 import {
-  describeRisk,
   disciplineOptions,
   phaseOptions,
   type CaseDetails,
   type Discipline,
   type DesignPhase,
 } from './options'
+import UrgencyPicker from './UrgencyPicker'
+import WhereOnSite from './WhereOnSite'
 import '../ImageFlow.css'
 
 type CaseDetailsFormProps = {
@@ -19,17 +20,25 @@ type CaseDetailsFormProps = {
   /** Discipline and phase suggested by the system (e.g. image analysis). A field shows
    * "Suggested" while it still has the suggested value. The flow pre-fills the values. */
   suggestions?: DetailSuggestions
+  /** Where on site (optional), and places from earlier reports on the project. */
+  site: SitePlace
+  onSiteChange: (site: SitePlace) => void
+  placeSuggestions: string[]
 }
 
 /**
- * Step "Add details", shared by the image and voice flow: discipline, design phase,
- * severity (probability × consequence), regulation and a note.
+ * Step "Add details" for design deviations. The required fields come first (discipline,
+ * design phase, urgency, saved as probability × consequence), then the optional ones
+ * (where on site, regulation and a note).
  */
 export default function CaseDetailsForm({
   value,
   onChange,
   onNext,
   suggestions = {},
+  site,
+  onSiteChange,
+  placeSuggestions,
 }: CaseDetailsFormProps) {
   const [riskError, setRiskError] = useState('')
   const disciplineSuggested =
@@ -43,7 +52,7 @@ export default function CaseDetailsForm({
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault() // the browser already checked the dropdowns
     if (!value.probability || !value.consequence) {
-      setRiskError('Choose a square in the risk matrix.')
+      setRiskError('Choose how urgent it is.')
       return
     }
     onNext()
@@ -100,39 +109,22 @@ export default function CaseDetailsForm({
           </select>
         </div>
 
-        <fieldset className="image-flow-risk">
-          <legend>
-            Risk matrix <span className="image-flow-required" aria-hidden="true">*</span>
-          </legend>
-          <p className="image-flow-hint">
-            Click one square. It sets probability and consequence at the same time.
-          </p>
+        <UrgencyPicker
+          probability={value.probability}
+          consequence={value.consequence}
+          onChoose={(probability, consequence) => {
+            update({ probability, consequence })
+            setRiskError('')
+          }}
+          error={riskError}
+        />
 
-          <RiskMatrix
-            probability={value.probability}
-            consequence={value.consequence}
-            onChoose={(probability, consequence) => {
-              update({ probability, consequence })
-              setRiskError('')
-            }}
-          />
-
-          <p className="image-flow-hint">↑ Probability · Consequence →</p>
-
-          {value.probability && value.consequence && (
-            <p className="image-flow-risk-chosen" role="status">
-              Selected: {describeRisk(value.probability, value.consequence)}
-            </p>
-          )}
-          {riskError && (
-            <p className="image-flow-error" role="alert">
-              {riskError}
-            </p>
-          )}
-        </fieldset>
+        <WhereOnSite value={site} onChange={onSiteChange} suggestions={placeSuggestions} />
 
         <div className="login-field">
-          <label htmlFor="case-regulation">Regulation deviated from (optional)</label>
+          <label htmlFor="case-regulation">
+            Regulation deviated from <span className="field-optional">(optional)</span>
+          </label>
           <input
             id="case-regulation"
             type="text"
@@ -144,11 +136,14 @@ export default function CaseDetailsForm({
         </div>
 
         <div className="login-field">
-          <label htmlFor="case-note">Additional note (optional)</label>
+          <label htmlFor="case-note">
+            Additional note <span className="field-optional">(optional)</span>
+          </label>
           <textarea
             id="case-note"
             rows={3}
             maxLength={2000}
+            placeholder="e.g. who or what is involved"
             value={value.note}
             onChange={(event) => update({ note: event.target.value })}
           />

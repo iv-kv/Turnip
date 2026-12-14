@@ -6,6 +6,7 @@ import CaseSummary from './CaseSummary'
 import GeneralDetailsForm from './GeneralDetailsForm'
 import { categoryOptions, type CaseCategory } from './categories'
 import type { DetailSuggestions } from './details'
+import { describePosition } from './location'
 import { describeRisk, disciplineOptions, labelOf, phaseOptions } from './options'
 import {
   savedInvolved,
@@ -56,6 +57,8 @@ type ReportStepsProps = {
   }
   /** Files to upload after the case is created (e.g. the image). */
   uploads: CaseUpload[]
+  /** Places from earlier reports on the same project, suggested for "Where on site". */
+  placeSuggestions: string[]
 
   /** The flow's own part of the review (e.g. thumbnail, title, date), and how to edit it. */
   reviewStart: ReactNode
@@ -89,6 +92,7 @@ export default function ReportSteps({
   suggestions,
   fields,
   uploads,
+  placeSuggestions,
   reviewStart,
   onEditStart,
   editStartLabel,
@@ -128,6 +132,9 @@ export default function ReportSteps({
       projectId: fields.projectId,
       title: fields.title,
       occurredAt: fields.occurredAt,
+      location: draft.site.place,
+      latitude: draft.site.latitude,
+      longitude: draft.site.longitude,
       source: fields.source,
       description: fields.description,
       category,
@@ -187,6 +194,9 @@ export default function ReportSteps({
             <CaseDetailsForm
               value={draft.details}
               onChange={(value) => update({ details: value })}
+              site={draft.site}
+              onSiteChange={(site) => update({ site })}
+              placeSuggestions={placeSuggestions}
               suggestions={suggestions}
               onNext={() => onStepChange('action')}
             />
@@ -194,6 +204,9 @@ export default function ReportSteps({
             <GeneralDetailsForm
               value={draft.generalDetails}
               onChange={(value) => update({ generalDetails: value })}
+              site={draft.site}
+              onSiteChange={(site) => update({ site })}
+              placeSuggestions={placeSuggestions}
               onNext={() => onStepChange('action')}
             />
           )}
@@ -227,15 +240,21 @@ export default function ReportSteps({
                     </dd>
                   </>
                 )}
-                {!isDesign && draft.generalDetails.involved.trim() && (
+                {draft.site.place.trim() && (
                   <>
-                    <dt>Involved</dt>
-                    <dd>{draft.generalDetails.involved}</dd>
+                    <dt>Where on site</dt>
+                    <dd>{draft.site.place}</dd>
+                  </>
+                )}
+                {describePosition(draft.site) && (
+                  <>
+                    <dt>Position</dt>
+                    <dd>{describePosition(draft.site)}</dd>
                   </>
                 )}
                 {details.probability && details.consequence && (
                   <>
-                    <dt>Risk</dt>
+                    <dt>Urgency</dt>
                     <dd>{describeRisk(details.probability, details.consequence)}</dd>
                   </>
                 )}

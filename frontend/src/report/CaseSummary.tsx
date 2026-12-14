@@ -43,7 +43,7 @@ export default function CaseSummary({ title, details, action, onExit }: CaseSumm
         )}
         {details.probability && details.consequence && (
           <>
-            <dt>Risk</dt>
+            <dt>Urgency</dt>
             <dd>{describeRisk(details.probability, details.consequence)}</dd>
           </>
         )}

@@ -10,8 +10,8 @@ import {
   type User,
 } from './api'
 import ConnectedSystems from './ConnectedSystems'
-import ImageFlow from './ImageFlow'
-import VoiceFlow from './report/VoiceFlow'
+import NewReport from './report/NewReport'
+import { urgencyOf, urgencyOptions, type Urgency } from './report/options'
 import ReportDetail from './report/ReportDetail'
 import { useToast } from './toast/toastContext'
 import './Workspace.css'
@@ -31,16 +31,13 @@ type ReportsState =
 
 type View =
   | 'home'
-  | 'location'
-  | 'new'
-  | 'image'
-  | 'voice'
+  | 'new' // a new report: "New case", details, review and send
   | 'profile'
   | 'reports'
   | 'report'
 
 // The home page shows the newest reports; "See all" opens the full list, page by page.
-const recentLimit = 3
+const recentLimit = 8
 const pageSize = 10
 
 // Status chip text, and which colour of the existing chips it uses.
@@ -62,8 +59,39 @@ const reportFilters: Record<ReportFilter, { title: string; statuses: CaseStatus[
   closed: { title: 'Closed reports', statuses: ['closed'] },
 }
 
+/** The full list shows either my submitted reports or the cases assigned to me. */
+type ReportSource = 'mine' | 'assigned'
+
+const sourceTitles: Record<ReportSource, string> = {
+  mine: 'My submitted reports',
+  assigned: 'Assigned to me',
+}
+
+/** Pill text for each status filter on the full list. */
+const filterLabels: Record<ReportFilter, string> = {
+  all: 'All',
+  open: 'Open',
+  verify: 'Waiting for verification',
+  closed: 'Closed',
+}
+
 function newestFirst(deviations: Deviation[]) {
   return [...deviations].sort((a, b) => b.created_at.localeCompare(a.created_at))
+}
+
+/** "Log for later", "Fix soon" or "Stop & escalate", from the saved probability × consequence. */
+function urgencyOfReport(report: Deviation): Urgency | null {
+  return report.probability && report.consequence
+    ? urgencyOf(report.probability, report.consequence)
+    : null
+}
+
+/** Open "Stop & escalate" reports first; otherwise the order stays as it was (newest first).
+ * Solved and closed ones don't need attention any more, so they keep their place. */
+function urgentFirst(deviations: Deviation[]) {
+  const needsAttention = (report: Deviation) =>
+    urgencyOfReport(report) === 'stop' && report.status !== 'fixed' && report.status !== 'closed'
+  return [...deviations].sort((a, b) => Number(needsAttention(b)) - Number(needsAttention(a)))
 }
 
 // Shown on the profile until users get real company and discipline fields.
@@ -79,9 +107,15 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
   // Full list: which reports it shows, and where its Back button returns to.
   const [reportFilter, setReportFilter] = useState<ReportFilter>('all')
   const [reportsBackTo, setReportsBackTo] = useState<'home' | 'profile'>('home')
+  // Full list: search by title, text, case number, project or place.
+  const [reportSearch, setReportSearch] = useState('')
+  // Full list: my submitted reports, or the cases assigned to me as case officer.
+  const [reportSource, setReportSource] = useState<ReportSource>('mine')
   // The report opened from a list, and where its Back button returns to.
   const [openReportId, setOpenReportId] = useState<Deviation['id'] | null>(null)
   const [reportBackTo, setReportBackTo] = useState<'home' | 'reports'>('home')
+  // A new key for each new report, so it starts empty.
+  const [newReportKey, setNewReportKey] = useState(0)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const hasOpened = useRef(false)
   const toast = useToast()
@@ -115,9 +149,11 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
     }
   }, [user.id, isHome])
 
-  // Move focus to the new heading when switching screens, not on first load.
+  // Move focus to the new heading when switching screens, not on first load, and not
+  // while the user is typing in the search or picking a filter.
   useEffect(() => {
-    if (hasOpened.current) headingRef.current?.focus()
+    const isTyping = document.activeElement instanceof HTMLInputElement
+    if (hasOpened.current && !isTyping) headingRef.current?.focus()
     hasOpened.current = true
   }, [view, page])
 
@@ -126,10 +162,31 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
   const all = reports.kind === 'loaded' ? reports.deviations : []
   const assigned = reports.kind === 'loaded' ? reports.assigned : []
   const projects = reports.kind === 'loaded' ? reports.projects : []
-  const recent = all.slice(0, recentLimit)
-  const withStatus = (statuses: CaseStatus[] | null) =>
-    statuses ? all.filter((report) => statuses.includes(report.status)) : all
-  const listed = withStatus(reportFilters[reportFilter].statuses)
+  // Home lists: open "Stop & escalate" reports at the top.
+  const recent = urgentFirst(all).slice(0, recentLimit)
+  const assignedSorted = urgentFirst(assigned)
+  const withStatusIn = (list: Deviation[], statuses: CaseStatus[] | null) =>
+    statuses ? list.filter((report) => statuses.includes(report.status)) : list
+  // My submitted reports (also used for the profile summary).
+  const withStatus = (statuses: CaseStatus[] | null) => withStatusIn(all, statuses)
+  const sourceReports = reportSource === 'assigned' ? assigned : all
+  const searchQuery = reportSearch.trim().toLowerCase()
+  const listed = urgentFirst(
+    withStatusIn(sourceReports, reportFilters[reportFilter].statuses).filter(
+      (report) =>
+        !searchQuery ||
+        [
+          report.title,
+          report.description ?? '',
+          report.case_number ?? '',
+          report.location ?? '',
+          projectName(report) ?? '',
+        ]
+          .join(' ')
+          .toLowerCase()
+          .includes(searchQuery),
+    ),
+  )
   const pageCount = Math.max(1, Math.ceil(listed.length / pageSize))
   const pageReports = listed.slice(page * pageSize, (page + 1) * pageSize)
 
@@ -137,6 +194,9 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
   const openCount = withStatus(reportFilters.open.statuses).length
   const verifyCount = withStatus(reportFilters.verify.statuses).length
   const closedCount = withStatus(reportFilters.closed.statuses).length
+  // Profile: cases assigned to me that are still open, and how many of them are urgent.
+  const assignedOpen = withStatusIn(assigned, reportFilters.open.statuses)
+  const assignedStopCount = assignedOpen.filter((report) => urgencyOfReport(report) === 'stop').length
 
   // A report can be opened from "My submitted reports" or from "Assigned to me".
   const openReport = [...all, ...assigned].find((report) => report.id === openReportId)
@@ -163,11 +223,22 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
   }
 
   /** Opens the full list with only the reports behind one number (or all of them). */
-  function openReportList(filter: ReportFilter, backTo: 'home' | 'profile') {
+  function openReportList(
+    filter: ReportFilter,
+    backTo: 'home' | 'profile',
+    source: ReportSource = 'mine',
+  ) {
+    setReportSource(source)
     setReportFilter(filter)
     setReportsBackTo(backTo)
+    setReportSearch('')
     setPage(0)
     setView('reports')
+  }
+
+  function startNewReport() {
+    setNewReportKey((key) => key + 1)
+    setView('new')
   }
 
   function openReportDetail(id: Deviation['id']) {
@@ -258,8 +329,9 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
                       onOpen={() => openReportList('open', 'profile')}
                     />
                     <StatLink
-                      label="Waiting for your verification"
+                      label="To verify"
                       count={verifyCount}
+                      attention={verifyCount > 0}
                       onOpen={() => openReportList('verify', 'profile')}
                     />
                     <StatLink
@@ -268,6 +340,26 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
                       onOpen={() => openReportList('closed', 'profile')}
                     />
                   </dl>
+
+                  {/* Cases I handle as case officer: the open ones, urgent ones highlighted. */}
+                  <button
+                    className={`home-assigned-tile${assignedStopCount > 0 ? ' is-attention' : ''}`}
+                    type="button"
+                    onClick={() => openReportList('open', 'profile', 'assigned')}
+                  >
+                    <span className="home-assigned-count">{assignedOpen.length}</span>
+                    <span className="home-assigned-copy">
+                      <strong>Assigned to me</strong>
+                      <span>
+                        {assignedOpen.length === 0
+                          ? 'Nothing open right now'
+                          : `${assignedOpen.length} open ${assignedOpen.length === 1 ? 'case' : 'cases'} you handle`}
+                        {assignedStopCount > 0 && ` · ${assignedStopCount} Stop & escalate`}
+                      </span>
+                    </span>
+                    <span className="home-assigned-arrow" aria-hidden="true">→</span>
+                  </button>
+
                   <p className="home-profile-note">
                     {all.length} {all.length === 1 ? 'report' : 'reports'} in total
                     {all.length > 0 &&
@@ -284,58 +376,13 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
             Sign out
           </button>
         </main>
-      ) : view === 'location' ? (
-        <main className="workspace-main home-main" aria-labelledby="location-title">
-          <button className="text-button login-back" type="button" onClick={() => setView('home')}>
-            <span aria-hidden="true">←</span> Back to home
-          </button>
-          <h1 id="location-title" ref={headingRef} tabIndex={-1}>
-            Where is the deviation?
-          </h1>
-          <p className="workspace-intro">Add the location of the deviation.</p>
-          {/* Placeholder: real GPS comes later */}
-          <button className="primary-button" type="button" onClick={() => setView('new')}>
-            📍 Use GPS
-          </button>
-        </main>
       ) : view === 'new' ? (
-        <main className="workspace-main home-main" aria-labelledby="new-title">
-          <button className="text-button login-back" type="button" onClick={() => setView('location')}>
-            <span aria-hidden="true">←</span> Back
-          </button>
-          <h1 id="new-title" ref={headingRef} tabIndex={-1}>
-            New deviation
-          </h1>
-          <p className="workspace-intro">How do you want to report?</p>
-          <div className="workspace-actions">
-            <button
-              className="workspace-card workspace-card-primary image-card image-card-start"
-              type="button"
-              onClick={() => setView('voice')}
-            >
-              <span className="workspace-card-copy">
-                <strong>Voice note</strong>
-                <span>Record what happened, and Turnip writes it down for you.</span>
-              </span>
-              <span aria-hidden="true">→</span>
-            </button>
-            <button
-              className="workspace-card workspace-card-primary image-card image-card-start"
-              type="button"
-              onClick={() => setView('image')}
-            >
-              <span className="workspace-card-copy">
-                <strong>Image</strong>
-                <span>Start from a photo, screenshot or marked-up drawing.</span>
-              </span>
-              <span aria-hidden="true">→</span>
-            </button>
-          </div>
-        </main>
-      ) : view === 'voice' ? (
-        <VoiceFlow onExit={() => setView('new')} onFinish={() => setView('home')} />
-      ) : view === 'image' ? (
-        <ImageFlow onExit={() => setView('new')} onFinish={() => setView('home')} />
+        <NewReport
+          key={newReportKey}
+          earlierReports={newestFirst([...all, ...assigned])}
+          onExit={() => setView('home')}
+          onFinish={() => setView('home')}
+        />
       ) : view === 'reports' ? (
         <main className="workspace-main home-main" aria-labelledby="reports-title">
           <button
@@ -347,27 +394,64 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
             {reportsBackTo === 'profile' ? 'Back to profile' : 'Back to home'}
           </button>
           <h1 id="reports-title" ref={headingRef} tabIndex={-1}>
-            {reportFilters[reportFilter].title}
+            {sourceTitles[reportSource]}
           </h1>
           <p className="workspace-intro">
-            {listed.length} {listed.length === 1 ? 'report' : 'reports'}
-            {reportFilter !== 'all' && (
-              <>
-                {' · '}
-                <button
-                  className="text-button"
-                  type="button"
-                  onClick={() => openReportList('all', reportsBackTo)}
-                >
-                  Show all my reports
-                </button>
-              </>
-            )}
+            {listed.length}{' '}
+            {reportSource === 'assigned'
+              ? listed.length === 1
+                ? 'case'
+                : 'cases'
+              : listed.length === 1
+                ? 'report'
+                : 'reports'}
           </p>
+
+          <div className="reports-toolbar">
+            <div className="login-field">
+              <label htmlFor="reports-search">
+                {reportSource === 'assigned' ? 'Search your cases' : 'Search your reports'}
+              </label>
+              <input
+                id="reports-search"
+                type="search"
+                placeholder="Title, case number, project or text"
+                value={reportSearch}
+                onChange={(event) => {
+                  setReportSearch(event.target.value)
+                  setPage(0)
+                }}
+              />
+            </div>
+
+            <fieldset className="image-flow-category">
+              <legend>Status</legend>
+              <div className="image-flow-pills">
+                {(Object.keys(reportFilters) as ReportFilter[]).map((filter) => (
+                  <label className="image-flow-pill" key={filter}>
+                    <input
+                      type="radio"
+                      name="report-filter"
+                      value={filter}
+                      checked={reportFilter === filter}
+                      onChange={() => {
+                        setReportFilter(filter)
+                        setPage(0)
+                      }}
+                    />
+                    <span>
+                      {filterLabels[filter]} (
+                      {withStatusIn(sourceReports, reportFilters[filter].statuses).length})
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          </div>
 
           <section
             className="workspace-reports home-reports"
-            aria-label={reportFilters[reportFilter].title}
+            aria-label={sourceTitles[reportSource]}
           >
             {pageReports.length > 0 ? (
               <ReportList
@@ -378,7 +462,13 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
               />
             ) : (
               <p className="workspace-report-empty" role="status">
-                {reportFilter === 'all' ? 'No reports yet.' : 'No reports here right now.'}
+                {searchQuery
+                  ? 'No reports match your search.'
+                  : reportFilter === 'all'
+                    ? reportSource === 'assigned'
+                      ? 'Nothing is assigned to you yet.'
+                      : 'No reports yet.'
+                    : 'Nothing here right now.'}
               </p>
             )}
           </section>
@@ -432,72 +522,115 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
           </h1>
           <p className="workspace-intro">Report design deviations and follow them up.</p>
 
-          <div className="home-grid">
+          <div className="home-columns">
             <button
-              className="workspace-card workspace-card-primary home-new"
+              className="workspace-card workspace-card-primary home-new home-action"
               type="button"
-              onClick={() => setView('location')}
+              onClick={startNewReport}
             >
-              <span className="workspace-document" aria-hidden="true">＋</span>
+              <span className="workspace-document" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor"
+                  strokeWidth="2" strokeLinecap="round">
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+              </span>
               <span className="workspace-card-copy">
                 <strong>New deviation</strong>
-                <span>Add an image or a voice note, and Turnip fills in the details.</span>
+                <span>
+                  Add an image, a voice note or a description, and Turnip fills in the details.
+                </span>
               </span>
               <span aria-hidden="true">→</span>
             </button>
 
-            <div className="home-lists">
-              <section className="workspace-reports home-reports" aria-labelledby="home-reports-title">
-                <div className="solutions-heading">
-                  <h2 id="home-reports-title">My submitted reports</h2>
-                  {all.length > recentLimit && (
-                    <button className="text-button" type="button" onClick={openAllReports}>
-                      See all ({all.length})
-                    </button>
-                  )}
-                </div>
+            {/* Placeholder: the knowledge bank (how others solved similar problems) comes later. */}
+            <button
+              className="workspace-card home-explore home-action"
+              type="button"
+              aria-disabled="true"
+              aria-describedby="home-explore-soon"
+            >
+              <span className="workspace-document" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor"
+                  strokeWidth="2" strokeLinecap="round">
+                  <circle cx="11" cy="11" r="6.5" />
+                  <path d="M16 16l4.5 4.5" />
+                </svg>
+              </span>
+              <span className="workspace-card-copy">
+                <strong>
+                  Explore solutions
+                  <span id="home-explore-soon" className="image-flow-suggested">
+                    Coming soon
+                  </span>
+                </strong>
+                <span>Search how others solved similar problems.</span>
+              </span>
+              <span aria-hidden="true">→</span>
+            </button>
 
-                {reports.kind === 'loading' && (
-                  <p className="workspace-report-empty" role="status">
-                    Loading your reports…
-                  </p>
+            {/* Cases a colleague (or you) made you case officer for: you follow them up. */}
+            <section
+              className="workspace-reports home-reports"
+              aria-labelledby="home-assigned-title"
+            >
+              <div className="solutions-heading">
+                <h2 id="home-assigned-title">Assigned to me</h2>
+                {assigned.length > 0 && (
+                  <button
+                    className="text-button"
+                    type="button"
+                    onClick={() => openReportList('all', 'home', 'assigned')}
+                  >
+                    See all ({assigned.length})
+                  </button>
                 )}
-                {reports.kind === 'error' && (
-                  <p className="workspace-report-empty" role="alert">
-                    Could not load your reports.
-                  </p>
-                )}
-                {reports.kind === 'loaded' && all.length === 0 && (
-                  <p className="workspace-report-empty" role="status">
-                    No reports yet. Your first one starts with "New deviation".
-                  </p>
-                )}
-                <ReportList
-                  id="home-reports-list"
-                  reports={recent}
-                  projects={projects}
-                  onOpen={openReportDetail}
-                />
-              </section>
-
-              {/* Cases a colleague (or you) made you case officer for: you follow them up. */}
-              {assigned.length > 0 && (
-                <section
-                  className="workspace-reports home-reports"
-                  aria-labelledby="home-assigned-title"
-                >
-                  <div className="solutions-heading">
-                    <h2 id="home-assigned-title">Assigned to me</h2>
-                  </div>
-                  <ReportList
-                    id="home-assigned-list"
-                    reports={assigned}
-                    projects={projects}
-                    onOpen={openReportDetail}
-                  />
-                </section>
+              </div>
+              {reports.kind === 'loaded' && assigned.length === 0 && (
+                <p className="workspace-report-empty" role="status">
+                  Nothing is assigned to you right now.
+                </p>
               )}
-            </div>
+              <ReportList
+                id="home-assigned-list"
+                reports={assignedSorted}
+                projects={projects}
+                onOpen={openReportDetail}
+              />
+            </section>
+
+            <section className="workspace-reports home-reports" aria-labelledby="home-reports-title">
+              <div className="solutions-heading">
+                <h2 id="home-reports-title">My submitted reports</h2>
+                {all.length > recentLimit && (
+                  <button className="text-button" type="button" onClick={openAllReports}>
+                    See all ({all.length})
+                  </button>
+                )}
+              </div>
+
+              {reports.kind === 'loading' && (
+                <p className="workspace-report-empty" role="status">
+                  Loading your reports…
+                </p>
+              )}
+              {reports.kind === 'error' && (
+                <p className="workspace-report-empty" role="alert">
+                  Could not load your reports.
+                </p>
+              )}
+              {reports.kind === 'loaded' && all.length === 0 && (
+                <p className="workspace-report-empty" role="status">
+                  No reports yet. Your first one starts with "New deviation".
+                </p>
+              )}
+              <ReportList
+                id="home-reports-list"
+                reports={recent}
+                projects={projects}
+                onOpen={openReportDetail}
+              />
+            </section>
           </div>
 
           <p className="home-legacy">
@@ -532,6 +665,8 @@ function ReportList({ id, reports, projects, onOpen }: ReportListProps) {
       {reports.map((report) => {
         const project = projects.find((item) => item.id === report.project_id)
         const chip = statusChips[report.status]
+        const urgency = urgencyOfReport(report)
+        const urgencyLabel = urgencyOptions.find((option) => option.value === urgency)?.label
 
         return (
           <li key={report.id}>
@@ -541,7 +676,18 @@ function ReportList({ id, reports, projects, onOpen }: ReportListProps) {
               onClick={() => onOpen(report.id)}
             >
               <span className="home-report-copy">
-                <strong>{report.title}</strong>
+                <strong>
+                  {urgency && (
+                    <span
+                      className="urgency-dot"
+                      data-urgency={urgency}
+                      role="img"
+                      aria-label={`${urgencyLabel}:`}
+                      title={urgencyLabel}
+                    />
+                  )}
+                  {report.title}
+                </strong>
                 <span>
                   {report.case_number && `${report.case_number} · `}
                   {project && `${project.name} · `}
@@ -565,14 +711,16 @@ function ReportList({ id, reports, projects, onOpen }: ReportListProps) {
 type StatLinkProps = {
   label: string
   count: number
+  /** Highlights the tile when it needs the user's action. */
+  attention?: boolean
   /** Opens the list of the reports behind this number. */
   onOpen: () => void
 }
 
 /** One number in the profile summary. The whole tile is clickable. */
-function StatLink({ label, count, onOpen }: StatLinkProps) {
+function StatLink({ label, count, attention = false, onOpen }: StatLinkProps) {
   return (
-    <div className="home-stat-link-tile">
+    <div className={`home-stat-link-tile${attention ? ' is-attention' : ''}`}>
       <dt>{label}</dt>
       <dd>
         <button

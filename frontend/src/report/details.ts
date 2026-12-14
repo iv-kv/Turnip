@@ -16,7 +16,8 @@ export type DetailSuggestions = Partial<Pick<CaseDetails, 'discipline' | 'phase'
 export type GeneralDetails = {
   probability: RiskLevel | null
   consequence: RiskLevel | null
-  /** Who or what is involved, e.g. "Supplier X invoice" or "Revit licence server". */
+  /** Who or what is involved. No longer asked (written in the note instead); kept so
+   * older drafts and tests still fit. */
   involved: string
   note: string
 }
@@ -28,8 +29,8 @@ export const emptyGeneralDetails: GeneralDetails = {
   note: '',
 }
 
-/** Required fields on the general step, for the progress ring: probability and consequence.
- * "Who or what is involved" and the note are optional, so they don't count. */
+/** Required fields on the general step, for the progress ring: the urgency (saved as
+ * probability and consequence, so it counts as two). Place and note are optional. */
 export const generalRequiredFields = 2
 
 /** How many of the required general fields are filled in (0 to generalRequiredFields). */
@@ -37,7 +38,8 @@ export function generalDetailsFilled(details: GeneralDetails) {
   return [details.probability, details.consequence].filter(Boolean).length
 }
 
-/** Required fields on the design details step: discipline, phase, probability, consequence. */
+/** Required fields on the design details step: discipline, phase and the urgency (saved as
+ * probability and consequence). */
 export const designRequiredFields = 4
 
 /**

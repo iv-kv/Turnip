@@ -157,3 +157,106 @@
     animation: none;
   }
 }
+
+/* Voice note playback on "New case": player on its own row, actions below */
+.new-case-voice :has(> audio) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+}
+
+.new-case-voice :has(> audio) > audio {
+  flex: 0 0 100%;
+  max-width: none;
+}
+
+.new-case-voice :has(> audio) > p {
+  flex: 0 0 100%;
+  margin: 0;
+}
+
+/* Before recording: instructions on the left, mic button on the right */
+/* Instructions and mic side by side, mic close to the text */
+.new-case-voice-start {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 56px;
+}
+
+.voice-instructions {
+  flex: 0 1 auto;
+}
+
+/* Hide "Recording…" etc. visually, but keep it for screen readers */
+.new-case-voice .manual-report-voice > p[aria-live] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  margin: 0;
+}
+
+/* The button stays put; the timer sits underneath without moving it */
+.new-case-voice .voice-record-control {
+  position: relative;
+}
+
+.new-case-voice .voice-record-control > span {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-top: 8px;
+  white-space: nowrap;
+  font-size: 0.875em;
+  color: #6b736a;
+  margin-top: 20px;
+}
+
+.voice-instructions p {
+  margin: 0 0 8px;
+}
+
+.voice-instructions-lead,
+.voice-instructions ul {
+  font-size: 0.875em;
+  color: #6b736a;
+}
+
+.voice-instructions ul {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.voice-instructions li + li {
+  margin-top: 2px;
+}
+
+.new-case-voice .manual-report-voice > p:empty {
+  margin: 0;
+}
+
+.new-case-voice-start > :last-child {
+  flex: 0 0 auto;
+}
+
+/* Phones: instructions on top, mic centred below */
+@media (max-width: 600px) {
+  .new-case-voice-start {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 20px;
+  }
+
+  .new-case-voice-start > :last-child {
+    align-self: center;
+  }
+}
+
+.new-case-voice .manual-report-voice > p:empty {
+  margin: 0;
+}
