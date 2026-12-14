@@ -17,6 +17,10 @@ type CaseFields = {
   title: string
   /** When it happened, as a local "YYYY-MM-DDTHH:mm" or an ISO 8601 string. */
   occurredAt: string
+  /** Where on site, in words. */
+  location?: string
+  latitude?: number | null
+  longitude?: number | null
   source?: ReportSource
   category?: CaseCategory | ''
   /** Who or what is involved (categories other than design). */
@@ -46,6 +50,9 @@ export function toCreateInput(fields: CaseFields): CreateDeviationInput {
     title: fields.title.trim(),
     description: text(fields.description),
     additional_note: notes.length > 0 ? notes.join('\n\n') : undefined,
+    location: text(fields.location),
+    latitude: fields.latitude ?? undefined,
+    longitude: fields.longitude ?? undefined,
     source: fields.source,
     category: fields.category || undefined,
     involved: text(fields.involved),

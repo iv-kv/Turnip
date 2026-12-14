@@ -49,6 +49,10 @@ type ReportStepsProps = {
     projectId: number | null
     title: string
     occurredAt: string
+    /** Where on site, in words, and the GPS position (from the location screen). */
+    location?: string
+    latitude?: number | null
+    longitude?: number | null
     source?: ReportSource
     /** What happened in the reporter's words, e.g. the voice transcript. */
     description?: string
@@ -128,6 +132,9 @@ export default function ReportSteps({
       projectId: fields.projectId,
       title: fields.title,
       occurredAt: fields.occurredAt,
+      location: fields.location,
+      latitude: fields.latitude,
+      longitude: fields.longitude,
       source: fields.source,
       description: fields.description,
       category,

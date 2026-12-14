@@ -1,7 +1,10 @@
 import { useRef, useState } from 'react'
-import { analyseText } from '../api'
+import { analyseText, type Deviation } from '../api'
 import { categoryLabel } from './categories'
 import type { DetailSuggestions } from './details'
+import type { ReportLocation } from './location'
+import LocationStep from './LocationStep'
+import { LocationReviewRows } from './LocationSummary'
 import { voiceOwnFields } from './progress'
 import { emptyReportDraft, formatOccurredAt, type ReportDraft } from './reportDraft'
 import ReportSteps, { type ReportStep } from './ReportSteps'
@@ -15,6 +18,10 @@ import VoiceNoteStep, { type VoiceNoteDraft } from './VoiceNoteStep'
 import '../ImageFlow.css'
 
 type VoiceFlowProps = {
+  /** Project and place chosen on the location screen. Can be changed from the first step. */
+  location: ReportLocation
+  /** The user's earlier reports, for place suggestions when changing the location. */
+  earlierReports: Deviation[]
   /** Back from the first step: nothing is kept. */
   onExit: () => void
   /** "Back to home" on the confirmation screen. */
@@ -29,14 +36,18 @@ const reviewTranscriptLength = 200
 
 /**
  * Logging a case from a voice note. The first step collects the recording,
- * editable transcript, optional note, category, title, project and time.
+ * editable transcript, optional note, category, title and time. The project and place
+ * come from the location screen before it.
  * Everything after it (details, review and send, confirmation) is the shared ReportSteps,
  * the same as in the image flow. After transcription, analysis suggests discipline,
  * phase and root cause. The category and title come from the first step.
  * The case is saved with the edited transcript and the optional note, without the audio.
  */
-export default function VoiceFlow({ onExit, onFinish }: VoiceFlowProps) {
+export default function VoiceFlow({ location, earlierReports, onExit, onFinish }: VoiceFlowProps) {
   const [step, setStep] = useState<Step>('note')
+  // Project and place: from the location screen, changeable here without losing the rest.
+  const [reportLocation, setReportLocation] = useState(location)
+  const [isEditingLocation, setIsEditingLocation] = useState(false)
   // Kept while moving between steps, so Back shows what the user already entered.
   const [draft, setDraft] = useState<VoiceNoteDraft | null>(null)
   const [report, setReport] = useState<ReportDraft>(emptyReportDraft)
@@ -64,15 +75,35 @@ export default function VoiceFlow({ onExit, onFinish }: VoiceFlowProps) {
 
   if (step === 'note' || !draft) {
     return (
-      <VoiceNoteStep
-        initialDraft={draft}
-        onBack={onExit}
-        onNext={(next) => {
-          setDraft(next)
-          setStep('details')
-          void analyse(next.transcript)
-        }}
-      />
+      <>
+        {isEditingLocation && (
+          <LocationStep
+            initial={reportLocation}
+            earlierReports={earlierReports}
+            backLabel="Back"
+            onBack={() => setIsEditingLocation(false)}
+            onNext={(next) => {
+              setReportLocation(next)
+              setIsEditingLocation(false)
+            }}
+            nextLabel="Save location"
+          />
+        )}
+        {/* Hidden, not removed, while the location is changed: the recording and text stay. */}
+        <div className="location-keep" hidden={isEditingLocation}>
+          <VoiceNoteStep
+            initialDraft={draft}
+            location={reportLocation}
+            onChangeLocation={() => setIsEditingLocation(true)}
+            onBack={onExit}
+            onNext={(next) => {
+              setDraft(next)
+              setStep('details')
+              void analyse(next.transcript)
+            }}
+          />
+        </div>
+      </>
     )
   }
 
@@ -90,9 +121,12 @@ export default function VoiceFlow({ onExit, onFinish }: VoiceFlowProps) {
       category={draft.category}
       suggestions={detailSuggestions}
       fields={{
-        projectId: draft.projectId,
+        projectId: reportLocation.projectId,
         title: draft.title,
         occurredAt: draft.occurredAt,
+        location: reportLocation.place,
+        latitude: reportLocation.latitude,
+        longitude: reportLocation.longitude,
         description: draft.transcript,
         notes: [draft.additionalNote],
       }}
@@ -105,6 +139,7 @@ export default function VoiceFlow({ onExit, onFinish }: VoiceFlowProps) {
           <dd>{draft.title}</dd>
           <dt>Date and time</dt>
           <dd>{formatOccurredAt(draft.occurredAt)}</dd>
+          <LocationReviewRows location={reportLocation} />
           {shortTranscript && (
             <>
               <dt>Transcript</dt>

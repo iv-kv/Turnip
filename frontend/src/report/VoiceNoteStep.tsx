@@ -4,7 +4,8 @@ import VoiceNoteTranscript from '../VoiceNoteTranscript'
 import VoiceRecorder from '../VoiceRecorder'
 import CaseHeader from './CaseHeader'
 import { voiceProgress } from './progress'
-import ProjectPicker from './ProjectPicker'
+import type { ReportLocation } from './location'
+import { LocationSummary } from './LocationSummary'
 import { categoryOptions, type CaseCategory } from './categories'
 import '../ManualReport.css'
 import './VoiceReport.css'
@@ -12,7 +13,6 @@ import '../ImageFlow.css'
 
 /** The voice entry passed to the shared report steps. */
 export type VoiceNoteDraft = {
-  projectId: number
   category: CaseCategory
   title: string
   /** When the deviation happened, as an ISO 8601 string. */
@@ -25,6 +25,10 @@ export type VoiceNoteDraft = {
 type VoiceNoteStepProps = {
   /** Fills the form again when the user returns from the report details. */
   initialDraft?: VoiceNoteDraft | null
+  /** Project and place chosen on the location screen. */
+  location: ReportLocation
+  /** Opens the location screen to change them. */
+  onChangeLocation: () => void
   onBack: () => void
   onNext: (draft: VoiceNoteDraft) => void
 }
@@ -38,8 +42,13 @@ function toDateTimeInputValue(date: Date) {
   )
 }
 
-export default function VoiceNoteStep({ initialDraft, onBack, onNext }: VoiceNoteStepProps) {
-  const [projectId, setProjectId] = useState<number | null>(initialDraft?.projectId ?? null)
+export default function VoiceNoteStep({
+  initialDraft,
+  location,
+  onChangeLocation,
+  onBack,
+  onNext,
+}: VoiceNoteStepProps) {
   const [category, setCategory] = useState<CaseCategory | ''>(initialDraft?.category ?? '')
   const [title, setTitle] = useState(initialDraft?.title ?? '')
   const [occurredAt, setOccurredAt] = useState(() =>
@@ -114,7 +123,6 @@ export default function VoiceNoteStep({ initialDraft, onBack, onNext }: VoiceNot
   const hasValidDate = occurredAt !== '' && !Number.isNaN(occurredDate.getTime())
 
   const missing = [
-    !projectId && 'a project',
     !category && 'a category',
     !trimmedTitle && 'a title',
     !hasValidDate && 'a date and time',
@@ -140,9 +148,8 @@ export default function VoiceNoteStep({ initialDraft, onBack, onNext }: VoiceNot
         className="login-form"
         onSubmit={(event) => {
           event.preventDefault()
-          if (!canContinue || !projectId || !category || !trimmedTitle || !hasValidDate || !recording) return
+          if (!canContinue || !category || !trimmedTitle || !hasValidDate || !recording) return
           onNext({
-            projectId,
             category,
             title: trimmedTitle,
             occurredAt: occurredDate.toISOString(),
@@ -152,6 +159,8 @@ export default function VoiceNoteStep({ initialDraft, onBack, onNext }: VoiceNot
           })
         }}
       >
+        <LocationSummary location={location} onChange={onChangeLocation} />
+
         <section aria-labelledby="voice-note-recording-heading">
           <h2 id="voice-note-recording-heading">Voice note</h2>
           <VoiceRecorder
@@ -252,8 +261,6 @@ export default function VoiceNoteStep({ initialDraft, onBack, onNext }: VoiceNot
             required
           />
         </div>
-
-        <ProjectPicker id="voice-note-project" value={projectId} onChange={setProjectId} />
 
         <div className="login-field">
           <label htmlFor="voice-note-occurred-at">Date and time</label>

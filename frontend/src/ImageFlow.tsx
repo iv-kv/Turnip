@@ -1,6 +1,6 @@
 import ImageAnnotator from './ImageAnnotator'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { analyseImage } from './api'
+import { analyseImage, type Deviation } from './api'
 import CaseHeader from './report/CaseHeader'
 import {
   categoryLabel,
@@ -8,7 +8,9 @@ import {
   type CaseCategory,
 } from './report/categories'
 import type { DetailSuggestions } from './report/details'
-import ProjectPicker from './report/ProjectPicker'
+import type { ReportLocation } from './report/location'
+import LocationStep from './report/LocationStep'
+import { LocationReviewRows, LocationSummary } from './report/LocationSummary'
 import {
   emptyReportDraft,
   formatOccurredAt,
@@ -26,6 +28,10 @@ import './ImageFlow.css'
 import { photoAccept, photoProblem } from './report/photoCheck'
 
 type ImageFlowProps = {
+  /** Project and place chosen on the location screen. Can be changed from the first step. */
+  location: ReportLocation
+  /** The user's earlier reports, for place suggestions when changing the location. */
+  earlierReports: Deviation[]
   /** Back from the first step (to the screen it was opened from). Nothing is kept. */
   onExit: () => void
   /** "Back to home" on the confirmation screen. */
@@ -57,14 +63,14 @@ function localNow() {
 /**
  * Logging a case from images: screenshots of an email, letter or message, marked-up
  * drawings or photos (up to maxImages).
- * Only the first step is the image flow's own: images (with markings), category, title,
- * project and date. Everything after it (details, review and send, confirmation) is the
+ * Only the first step is the image flow's own: images (with markings), category, title
+ * and date. The project and place come from the location screen before it. Everything after it (details, review and send, confirmation) is the
  * shared ReportSteps, the same as in the voice flow.
  *
  * Suggestions come from the FIRST image only, so adding more images doesn't change
  * what the user has already seen and accepted.
  */
-export default function ImageFlow({ onExit, onFinish }: ImageFlowProps) {
+export default function ImageFlow({ location, earlierReports, onExit, onFinish }: ImageFlowProps) {
   const [step, setStep] = useState<Step>('image')
   const [title, setTitle] = useState('')
   const [occurredAt, setOccurredAt] = useState(localNow)
@@ -79,7 +85,9 @@ export default function ImageFlow({ onExit, onFinish }: ImageFlowProps) {
   // Category: decides which details step comes next. Suggested after the image analysis.
   const [category, setCategory] = useState<CaseCategory | ''>('')
   const [categorySuggested, setCategorySuggested] = useState(false)
-  const [projectId, setProjectId] = useState<number | null>(null)
+  // Project and place: from the location screen, changeable here without losing the rest.
+  const [reportLocation, setReportLocation] = useState(location)
+  const [isEditingLocation, setIsEditingLocation] = useState(false)
 
   // The answers on the shared steps, kept here so going back to the image step loses nothing.
   const [draft, setDraft] = useState<ReportDraft>(emptyReportDraft)
@@ -201,12 +209,28 @@ export default function ImageFlow({ onExit, onFinish }: ImageFlowProps) {
   }
 
   function handleNext(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault() // the browser already checked the category, title and project
+    event.preventDefault() // the browser already checked the category and title
     if (images.length === 0) {
       setImageError('Add at least one image.')
       return
     }
     setStep('details')
+  }
+
+  if (isEditingLocation) {
+    return (
+      <LocationStep
+        initial={reportLocation}
+        earlierReports={earlierReports}
+        backLabel="Back"
+        onBack={() => setIsEditingLocation(false)}
+        onNext={(next) => {
+          setReportLocation(next)
+          setIsEditingLocation(false)
+        }}
+        nextLabel="Save location"
+      />
+    )
   }
 
   if (step !== 'image') {
@@ -219,7 +243,14 @@ export default function ImageFlow({ onExit, onFinish }: ImageFlowProps) {
         onDraftChange={setDraft}
         category={category}
         suggestions={detailSuggestions}
-        fields={{ projectId, title, occurredAt }}
+        fields={{
+          projectId: reportLocation.projectId,
+          title,
+          occurredAt,
+          location: reportLocation.place,
+          latitude: reportLocation.latitude,
+          longitude: reportLocation.longitude,
+        }}
         uploads={images.map((item, index) => ({
           file: item.file,
           filename: item.file.name || `image-${index + 1}.jpg`,
@@ -242,11 +273,12 @@ export default function ImageFlow({ onExit, onFinish }: ImageFlowProps) {
               <dd>{title}</dd>
               <dt>Date and time</dt>
               <dd>{formatOccurredAt(occurredAt)}</dd>
+              <LocationReviewRows location={reportLocation} />
             </dl>
           </>
         }
         onEditStart={() => setStep('image')}
-        editStartLabel="Edit images, category, title and date"
+        editStartLabel="Edit images, location, category, title and date"
         ownFilled={ownFilled}
         ownTotal={ownTotal}
         ownSteps={1}
@@ -279,6 +311,8 @@ export default function ImageFlow({ onExit, onFinish }: ImageFlowProps) {
       </p>
 
       <form className="image-flow-form" onSubmit={handleNext}>
+        <LocationSummary location={reportLocation} onChange={() => setIsEditingLocation(true)} />
+
         {/* Images first: the title is suggested from the first one. */}
         <fieldset className="image-flow-image">
           <legend>
@@ -447,8 +481,6 @@ export default function ImageFlow({ onExit, onFinish }: ImageFlowProps) {
             }}
           />
         </div>
-
-        <ProjectPicker id="image-flow-project" value={projectId} onChange={setProjectId} />
 
         <div className="login-field">
           <label htmlFor="image-flow-occurred-at">Date and time</label>

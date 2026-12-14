@@ -11,6 +11,9 @@ import {
 } from './api'
 import ConnectedSystems from './ConnectedSystems'
 import ImageFlow from './ImageFlow'
+import type { ReportLocation } from './report/location'
+import LocationStep from './report/LocationStep'
+import { LocationSummary } from './report/LocationSummary'
 import VoiceFlow from './report/VoiceFlow'
 import ReportDetail from './report/ReportDetail'
 import { useToast } from './toast/toastContext'
@@ -82,6 +85,8 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
   // The report opened from a list, and where its Back button returns to.
   const [openReportId, setOpenReportId] = useState<Deviation['id'] | null>(null)
   const [reportBackTo, setReportBackTo] = useState<'home' | 'reports'>('home')
+  // New report: project and place from the location screen, passed on to the chosen flow.
+  const [newLocation, setNewLocation] = useState<ReportLocation | null>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const hasOpened = useRef(false)
   const toast = useToast()
@@ -285,19 +290,16 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
           </button>
         </main>
       ) : view === 'location' ? (
-        <main className="workspace-main home-main" aria-labelledby="location-title">
-          <button className="text-button login-back" type="button" onClick={() => setView('home')}>
-            <span aria-hidden="true">←</span> Back to home
-          </button>
-          <h1 id="location-title" ref={headingRef} tabIndex={-1}>
-            Where is the deviation?
-          </h1>
-          <p className="workspace-intro">Add the location of the deviation.</p>
-          {/* Placeholder: real GPS comes later */}
-          <button className="primary-button" type="button" onClick={() => setView('new')}>
-            📍 Use GPS
-          </button>
-        </main>
+        <LocationStep
+          initial={newLocation}
+          earlierReports={all}
+          backLabel="Back to home"
+          onBack={() => setView('home')}
+          onNext={(location) => {
+            setNewLocation(location)
+            setView('new')
+          }}
+        />
       ) : view === 'new' ? (
         <main className="workspace-main home-main" aria-labelledby="new-title">
           <button className="text-button login-back" type="button" onClick={() => setView('location')}>
@@ -307,6 +309,9 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
             New deviation
           </h1>
           <p className="workspace-intro">How do you want to report?</p>
+          {newLocation && (
+            <LocationSummary location={newLocation} onChange={() => setView('location')} />
+          )}
           <div className="workspace-actions">
             <button
               className="workspace-card workspace-card-primary image-card image-card-start"
@@ -332,10 +337,20 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
             </button>
           </div>
         </main>
-      ) : view === 'voice' ? (
-        <VoiceFlow onExit={() => setView('new')} onFinish={() => setView('home')} />
-      ) : view === 'image' ? (
-        <ImageFlow onExit={() => setView('new')} onFinish={() => setView('home')} />
+      ) : view === 'voice' && newLocation ? (
+        <VoiceFlow
+          location={newLocation}
+          earlierReports={all}
+          onExit={() => setView('new')}
+          onFinish={() => setView('home')}
+        />
+      ) : view === 'image' && newLocation ? (
+        <ImageFlow
+          location={newLocation}
+          earlierReports={all}
+          onExit={() => setView('new')}
+          onFinish={() => setView('home')}
+        />
       ) : view === 'reports' ? (
         <main className="workspace-main home-main" aria-labelledby="reports-title">
           <button
@@ -436,7 +451,10 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
             <button
               className="workspace-card workspace-card-primary home-new"
               type="button"
-              onClick={() => setView('location')}
+              onClick={() => {
+                setNewLocation(null) // a new report starts with an empty location screen
+                setView('location')
+              }}
             >
               <span className="workspace-document" aria-hidden="true">＋</span>
               <span className="workspace-card-copy">

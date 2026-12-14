@@ -1,4 +1,3 @@
-import { useEffect } from 'react'
 import { useProjects } from './data'
 
 type ProjectPickerProps = {
@@ -8,18 +7,12 @@ type ProjectPickerProps = {
 }
 
 /**
- * The project the deviation belongs to.
- * TEMPORARY: when nothing is chosen yet, a random project is picked. Later, opening
- * Turnip as a plug-in from another program (Dalux, BIM) will give the project.
+ * The project the deviation belongs to, chosen on the location screen.
+ * Later, opening Turnip as a plug-in from another program (Dalux, BIM) could give the project.
  */
 export default function ProjectPicker({ id, value, onChange }: ProjectPickerProps) {
   const projects = useProjects()
-
-  useEffect(() => {
-    if (value === null && Array.isArray(projects) && projects.length > 0) {
-      onChange(projects[Math.floor(Math.random() * projects.length)].id)
-    }
-  }, [value, projects, onChange])
+  const isLoaded = Array.isArray(projects)
 
   return (
     <div className="login-field">
@@ -27,16 +20,20 @@ export default function ProjectPicker({ id, value, onChange }: ProjectPickerProp
       <select
         id={id}
         required
-        disabled={!Array.isArray(projects)}
+        disabled={!isLoaded}
         value={value ?? ''}
         onChange={(event) => onChange(Number(event.target.value))}
       >
-        {!Array.isArray(projects) || value === null ? (
+        {(!isLoaded || value === null) && (
           <option value="" disabled>
-            {projects === 'error' ? 'Could not load projects' : 'Loading projects…'}
+            {projects === 'error'
+              ? 'Could not load projects'
+              : isLoaded
+                ? 'Choose a project…'
+                : 'Loading projects…'}
           </option>
-        ) : null}
-        {Array.isArray(projects) &&
+        )}
+        {isLoaded &&
           projects.map((project) => (
             <option key={project.id} value={project.id}>
               {project.name}
