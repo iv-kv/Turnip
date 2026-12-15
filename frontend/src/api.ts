@@ -175,6 +175,8 @@ export function getMe(): Promise<User> {
   return request<User>('/api/auth/me')
 }
 
+/** Cases, newest first. Without a filter: an admin gets every case, an engineer the ones
+ * they reported or are case officer for. */
 export function getDeviations(
   filter: { reporterId?: number; caseOfficerId?: number } = {},
 ): Promise<Deviation[]> {
@@ -199,13 +201,15 @@ export function createDeviation(input: CreateDeviationInput): Promise<Deviation>
 }
 
 /** What PATCH /api/deviations/{id} may change. Leave a field out to keep it;
- * an empty solution removes it. */
+ * an empty solution removes it. case_officer_id is for admins only (null: nobody). */
 export type UpdateDeviationInput = {
   solution?: string
   status?: CaseStatus
+  case_officer_id?: number | null
 }
 
-/** Changes a case. Allowed for its reporter, its case officer and admins. */
+/** Changes a case. Allowed for its reporter, its case officer and admins
+ * (only admins may change the case officer). */
 export function updateDeviation(id: number, input: UpdateDeviationInput): Promise<Deviation> {
   return request<Deviation>(`/api/deviations/${id}`, {
     method: 'PATCH',
@@ -259,6 +263,8 @@ export type Suggestion = {
   probability: RiskLevel | null
   consequence: RiskLevel | null
   regulation: string | null
+  /** Where on site, in words. Optional, so older backends without it still fit. */
+  location?: string | null
   cause: string | null
   solution: string | null
   similar_cases: SimilarCase[]

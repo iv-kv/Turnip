@@ -7,6 +7,7 @@ import {
   type Ref,
 } from 'react'
 import type { Deviation, CaseStatus } from '../api'
+import CaseOfficerPicker from './CaseOfficerPicker'
 import { categoryLabel } from './categories'
 import {
   causeOptions,
@@ -32,6 +33,8 @@ type ReportDetailProps = {
   onSaveSolution: (solution: string) => Promise<void>
   /** Saves a new status (and an optional solution). Rejects with an Error if it could not. */
   onChangeStatus?: (status: CaseStatus, solution?: string) => Promise<void>
+  /** Admins only: saves a new case officer (null: nobody). Shows a dropdown when given. */
+  onReassign?: (caseOfficerId: number | null) => Promise<void>
   /** The page heading, so Home can move focus to it when the screen opens. */
   headingRef: Ref<HTMLHeadingElement>
 }
@@ -52,6 +55,7 @@ export default function ReportDetail({
   onBack,
   onSaveSolution,
   onChangeStatus,
+  onReassign,
   headingRef,
 }: ReportDetailProps) {
   const [isAddingSolution, setIsAddingSolution] = useState(false)
@@ -144,7 +148,7 @@ export default function ReportDetail({
           <div className="report-detail-photos">
             {photos.map((photo, index) => (
               <a key={photo.id} href={photo.url} target="_blank" rel="noreferrer">
-                <img src={photo.url} alt={`Image ${index + 1} of the deviation`} />
+                <img src={photo.url} alt={`Image ${index + 1} of the case`} />
               </a>
             ))}
           </div>
@@ -216,10 +220,12 @@ export default function ReportDetail({
       <section className="report-detail-section" aria-labelledby="report-solution-title">
         <h2 id="report-solution-title">Solution</h2>
 
-        {(report.solution || rootCause || report.case_officer) && (
+        {onReassign && <CaseOfficerPicker current={report.case_officer} onSave={onReassign} />}
+
+        {(report.solution || rootCause || (!onReassign && report.case_officer)) && (
           <dl className="report-detail-fields">
             <Field label="Root cause">{rootCause}</Field>
-            <Field label="Case officer">{report.case_officer?.name}</Field>
+            {!onReassign && <Field label="Case officer">{report.case_officer?.name}</Field>}
             <Field label="Solution">{report.solution}</Field>
           </dl>
         )}
@@ -232,7 +238,7 @@ export default function ReportDetail({
           <form className="report-solution-form" onSubmit={handleSaveSolution}>
             <fieldset className="report-solution-options">
               <legend>Choose the solution you will try</legend>
-              <p className="report-detail-empty">Suggestions from similar deviations.</p>
+              <p className="report-detail-empty">Suggestions from similar cases.</p>
 
               {suggestedSolutions.map((item) => (
                 <label className="report-solution-option" key={item.id}>

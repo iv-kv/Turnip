@@ -323,3 +323,11 @@
   gap: 10px;
   margin-top: 16px;
 }
+/* Admins: change the case officer on the case page */
+.case-officer-picker {
+  margin-bottom: 16px;
+}
+
+.case-officer-picker .image-flow-hint {
+  margin: 6px 0 0;
+}

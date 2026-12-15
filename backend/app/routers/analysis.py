@@ -89,6 +89,7 @@ def to_suggestion(db: Session, case: dict) -> Suggestion:
         probability=case["probability"],
         consequence=case["consequence"],
         regulation=case["regulation"],
+        location=case.get("location"),
         cause=case["cause"],
         solution=case["solution"],
         similar_cases=similar_cases(db, case),

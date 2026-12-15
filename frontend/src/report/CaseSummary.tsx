@@ -25,7 +25,7 @@ export default function CaseSummary({ title, details, action, onExit }: CaseSumm
   return (
     <>
       <p className="image-flow-thanks-note">
-        Your deviation is saved in the experience bank and used to warn about similar risks
+        Your case is saved in the experience bank and used to warn about similar risks
         in your next projects.
       </p>
 

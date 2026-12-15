@@ -27,7 +27,14 @@ type HomeProps = {
 type ReportsState =
   | { kind: 'loading' }
   | { kind: 'error' }
-  | { kind: 'loaded'; deviations: Deviation[]; assigned: Deviation[]; projects: Project[] }
+  | {
+      kind: 'loaded'
+      deviations: Deviation[]
+      assigned: Deviation[]
+      /** Admins only: every case in the company (empty for engineers). */
+      everything: Deviation[]
+      projects: Project[]
+    }
 
 type View =
   | 'home'
@@ -59,13 +66,23 @@ const reportFilters: Record<ReportFilter, { title: string; statuses: CaseStatus[
   closed: { title: 'Closed reports', statuses: ['closed'] },
 }
 
-/** The full list shows either my submitted reports or the cases assigned to me. */
-type ReportSource = 'mine' | 'assigned'
+/** The full list shows my submitted reports, the cases assigned to me, or (admins) all cases. */
+type ReportSource = 'mine' | 'assigned' | 'everyone'
 
 const sourceTitles: Record<ReportSource, string> = {
   mine: 'My submitted reports',
   assigned: 'Assigned to me',
+  everyone: 'All cases', // admins only
 }
+
+/** Admin tools that are not built yet, shown as "Coming soon" on the profile. */
+const adminComingSoon = [
+  { title: 'Users and roles', detail: 'Invite people, change roles and deactivate accounts.' },
+  { title: 'Projects', detail: 'Create and archive projects, and choose who works on each.' },
+  { title: 'BIM models', detail: 'Upload models for "Pinpoint on BIM model".' },
+  { title: 'Knowledge bank', detail: 'Choose which solved cases others can find.' },
+  { title: 'Lists', detail: 'Edit categories, disciplines and design phases.' },
+]
 
 /** Pill text for each status filter on the full list. */
 const filterLabels: Record<ReportFilter, string> = {
@@ -109,8 +126,10 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
   const [reportsBackTo, setReportsBackTo] = useState<'home' | 'profile'>('home')
   // Full list: search by title, text, case number, project or place.
   const [reportSearch, setReportSearch] = useState('')
-  // Full list: my submitted reports, or the cases assigned to me as case officer.
+  // Full list: my submitted reports, the cases assigned to me, or (admins) all cases.
   const [reportSource, setReportSource] = useState<ReportSource>('mine')
+  // Full list: only the cases of one project (null: all projects).
+  const [reportProjectId, setReportProjectId] = useState<number | null>(null)
   // The report opened from a list, and where its Back button returns to.
   const [openReportId, setOpenReportId] = useState<Deviation['id'] | null>(null)
   const [reportBackTo, setReportBackTo] = useState<'home' | 'reports'>('home')
@@ -121,6 +140,7 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
   const toast = useToast()
 
   const isHome = view === 'home'
+  const isAdmin = user.role === 'admin'
 
   // Load the lists on the home screen, and again when coming back to it (e.g. after
   // a new report). The old lists stay visible while the new ones load.
@@ -132,13 +152,16 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
       getDeviations({ reporterId: user.id }),
       getDeviations({ caseOfficerId: user.id }),
       getProjects(),
+      // Without a filter the API gives admins every case.
+      isAdmin ? getDeviations() : Promise.resolve<Deviation[]>([]),
     ])
-      .then(([deviations, assigned, projects]) => {
+      .then(([deviations, assigned, projects, everything]) => {
         if (ignore) return
         setReports({
           kind: 'loaded',
           deviations: newestFirst(deviations),
           assigned: newestFirst(assigned),
+          everything: newestFirst(everything),
           projects,
         })
       })
@@ -147,7 +170,7 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
     return () => {
       ignore = true
     }
-  }, [user.id, isHome])
+  }, [user.id, isHome, isAdmin])
 
   // Move focus to the new heading when switching screens, not on first load, and not
   // while the user is typing in the search or picking a filter.
@@ -162,6 +185,7 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
   const all = reports.kind === 'loaded' ? reports.deviations : []
   const assigned = reports.kind === 'loaded' ? reports.assigned : []
   const projects = reports.kind === 'loaded' ? reports.projects : []
+  const everything = reports.kind === 'loaded' ? reports.everything : []
   // Home lists: open "Stop & escalate" reports at the top.
   const recent = urgentFirst(all).slice(0, recentLimit)
   const assignedSorted = urgentFirst(assigned)
@@ -169,7 +193,11 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
     statuses ? list.filter((report) => statuses.includes(report.status)) : list
   // My submitted reports (also used for the profile summary).
   const withStatus = (statuses: CaseStatus[] | null) => withStatusIn(all, statuses)
-  const sourceReports = reportSource === 'assigned' ? assigned : all
+  const sourceReports = (
+    { mine: all, assigned, everyone: everything } satisfies Record<ReportSource, Deviation[]>
+  )[reportSource].filter(
+    (report) => reportProjectId === null || report.project_id === reportProjectId,
+  )
   const searchQuery = reportSearch.trim().toLowerCase()
   const listed = urgentFirst(
     withStatusIn(sourceReports, reportFilters[reportFilter].statuses).filter(
@@ -197,9 +225,14 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
   // Profile: cases assigned to me that are still open, and how many of them are urgent.
   const assignedOpen = withStatusIn(assigned, reportFilters.open.statuses)
   const assignedStopCount = assignedOpen.filter((report) => urgencyOfReport(report) === 'stop').length
+  // Admin profile: every open case in the company, and how many of them are urgent.
+  const everyoneOpen = withStatusIn(everything, reportFilters.open.statuses)
+  const everyoneStopCount = everyoneOpen.filter((report) => urgencyOfReport(report) === 'stop').length
 
-  // A report can be opened from "My submitted reports" or from "Assigned to me".
-  const openReport = [...all, ...assigned].find((report) => report.id === openReportId)
+  // A report can be opened from "My submitted reports", "Assigned to me" or "All cases".
+  const openReport = [...all, ...assigned, ...everything].find(
+    (report) => report.id === openReportId,
+  )
 
   /** Saves the change, then shows the case as the server sent it back, in both lists. */
   async function saveCase(id: Deviation['id'], input: UpdateDeviationInput, message: string) {
@@ -208,7 +241,12 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
       list.map((report) => (report.id === updated.id ? updated : report))
     setReports((current) =>
       current.kind === 'loaded'
-        ? { ...current, deviations: replace(current.deviations), assigned: replace(current.assigned) }
+        ? {
+            ...current,
+            deviations: replace(current.deviations),
+            assigned: replace(current.assigned),
+            everything: replace(current.everything),
+          }
         : current,
     )
     toast.show(message, 'success')
@@ -229,6 +267,7 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
     source: ReportSource = 'mine',
   ) {
     setReportSource(source)
+    setReportProjectId(null)
     setReportFilter(filter)
     setReportsBackTo(backTo)
     setReportSearch('')
@@ -251,7 +290,31 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
     <div className="workspace">
       <header className="workspace-header">
         <div className="workspace-header-inner">
-          <img className="workspace-logo" src="/turnip-logo.webp" alt="Turnip" />
+          <div className="home-header-start">
+            <button className="home-logo-button" type="button" onClick={() => setView('home')}>
+              <img className="workspace-logo" src="/turnip-logo.webp" alt="Turnip, go to home" />
+            </button>
+            {isAdmin && (
+              <nav className="home-nav" aria-label="Main">
+                <button
+                  className="home-nav-link"
+                  type="button"
+                  aria-current={view === 'home' ? 'page' : undefined}
+                  onClick={() => setView('home')}
+                >
+                  Home
+                </button>
+                <button
+                  className="home-nav-link"
+                  type="button"
+                  aria-current={view === 'reports' && reportSource === 'everyone' ? 'page' : undefined}
+                  onClick={() => openReportList('all', 'home', 'everyone')}
+                >
+                  All cases
+                </button>
+              </nav>
+            )}
+          </div>
 
           <div className="workspace-account">
             <button
@@ -370,6 +433,41 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
             </section>
 
             <ConnectedSystems />
+
+            {isAdmin && (
+              <section className="workspace-reports home-admin" aria-labelledby="profile-admin-title">
+                <h2 id="profile-admin-title">Admin</h2>
+
+                <button
+                  className={`home-assigned-tile${everyoneStopCount > 0 ? ' is-attention' : ''}`}
+                  type="button"
+                  onClick={() => openReportList('open', 'profile', 'everyone')}
+                >
+                  <span className="home-assigned-count">{everyoneOpen.length}</span>
+                  <span className="home-assigned-copy">
+                    <strong>All open cases</strong>
+                    <span>
+                      {everything.length} {everything.length === 1 ? 'case' : 'cases'} in the
+                      company
+                      {everyoneStopCount > 0 && ` · ${everyoneStopCount} Stop & escalate`}
+                    </span>
+                  </span>
+                  <span className="home-assigned-arrow" aria-hidden="true">→</span>
+                </button>
+
+                <ul className="home-admin-soon">
+                  {adminComingSoon.map((item) => (
+                    <li key={item.title}>
+                      <span className="home-admin-soon-copy">
+                        <strong>{item.title}</strong>
+                        <span>{item.detail}</span>
+                      </span>
+                      <span className="image-flow-suggested">Coming soon</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
           </div>
 
           <button className="profile-logout home-profile-signout" type="button" onClick={onSignOut}>
@@ -398,19 +496,25 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
           </h1>
           <p className="workspace-intro">
             {listed.length}{' '}
-            {reportSource === 'assigned'
+            {reportSource === 'mine'
               ? listed.length === 1
-                ? 'case'
-                : 'cases'
-              : listed.length === 1
                 ? 'report'
-                : 'reports'}
+                : 'reports'
+              : listed.length === 1
+                ? 'case'
+                : 'cases'}
           </p>
 
           <div className="reports-toolbar">
             <div className="login-field">
               <label htmlFor="reports-search">
-                {reportSource === 'assigned' ? 'Search your cases' : 'Search your reports'}
+                {
+                  {
+                    mine: 'Search your reports',
+                    assigned: 'Search your cases',
+                    everyone: 'Search all cases',
+                  }[reportSource]
+                }
               </label>
               <input
                 id="reports-search"
@@ -423,6 +527,27 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
                 }}
               />
             </div>
+
+            {projects.length > 1 && (
+              <div className="login-field">
+                <label htmlFor="reports-project">Project</label>
+                <select
+                  id="reports-project"
+                  value={reportProjectId ?? ''}
+                  onChange={(event) => {
+                    setReportProjectId(event.target.value ? Number(event.target.value) : null)
+                    setPage(0)
+                  }}
+                >
+                  <option value="">All projects</option>
+                  {projects.map((project) => (
+                    <option key={project.id} value={project.id}>
+                      {project.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <fieldset className="image-flow-category">
               <legend>Status</legend>
@@ -458,16 +583,19 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
                 id="all-reports-list"
                 reports={pageReports}
                 projects={projects}
+                showCaseOfficer={reportSource === 'everyone'}
                 onOpen={openReportDetail}
               />
             ) : (
               <p className="workspace-report-empty" role="status">
                 {searchQuery
                   ? 'No reports match your search.'
-                  : reportFilter === 'all'
-                    ? reportSource === 'assigned'
-                      ? 'Nothing is assigned to you yet.'
-                      : 'No reports yet.'
+                  : reportFilter === 'all' && reportProjectId === null
+                    ? {
+                        mine: 'No reports yet.',
+                        assigned: 'Nothing is assigned to you yet.',
+                        everyone: 'No cases yet.',
+                      }[reportSource]
                     : 'Nothing here right now.'}
               </p>
             )}
@@ -513,6 +641,12 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
               'Status updated',
             )
           }
+          onReassign={
+            isAdmin
+              ? (caseOfficerId) =>
+                  saveCase(openReport.id, { case_officer_id: caseOfficerId }, 'Case officer changed')
+              : undefined
+          }
           headingRef={headingRef}
         />
       ) : (
@@ -520,7 +654,7 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
           <h1 id="home-title" ref={headingRef} tabIndex={-1}>
             Hi, {firstName}
           </h1>
-          <p className="workspace-intro">Report design deviations and follow them up.</p>
+          <p className="workspace-intro">Report design cases and follow them up.</p>
 
           <div className="home-columns">
             <button
@@ -535,7 +669,7 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
                 </svg>
               </span>
               <span className="workspace-card-copy">
-                <strong>New deviation</strong>
+                <strong>New case</strong>
                 <span>
                   Add an image, a voice note or a description, and Turnip fills in the details.
                 </span>
@@ -621,7 +755,7 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
               )}
               {reports.kind === 'loaded' && all.length === 0 && (
                 <p className="workspace-report-empty" role="status">
-                  No reports yet. Your first one starts with "New deviation".
+                  No reports yet. Your first one starts with "New case".
                 </p>
               )}
               <ReportList
@@ -649,6 +783,8 @@ type ReportListProps = {
   id: string
   reports: Deviation[]
   projects: Project[]
+  /** Also show who the case officer is (the admin list of all cases). */
+  showCaseOfficer?: boolean
   /** Opens one report's detail page. */
   onOpen: (id: Deviation['id']) => void
 }
@@ -657,7 +793,7 @@ type ReportListProps = {
  * Clickable cases with case number, project, date and status.
  * Legacy reports have no case number.
  */
-function ReportList({ id, reports, projects, onOpen }: ReportListProps) {
+function ReportList({ id, reports, projects, showCaseOfficer = false, onOpen }: ReportListProps) {
   if (reports.length === 0) return null
 
   return (
@@ -694,6 +830,8 @@ function ReportList({ id, reports, projects, onOpen }: ReportListProps) {
                   <time dateTime={report.created_at}>
                     {new Date(report.created_at).toLocaleDateString()}
                   </time>
+                  {showCaseOfficer &&
+                    ` · ${report.case_officer ? report.case_officer.name : 'No case officer'}`}
                 </span>
               </span>
               {chip && (

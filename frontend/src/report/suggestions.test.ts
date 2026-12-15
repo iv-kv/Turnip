@@ -18,6 +18,7 @@ const suggestion: Suggestion = {
   probability: 3,
   consequence: 2,
   regulation: null,
+  location: 'Level 4, door opening in ARK wall',
   cause: 'The door opening was added after the duct was routed.',
   solution: 'Reroute the duct above the door header.',
   similar_cases: [],
@@ -42,6 +43,24 @@ describe('applySuggestion', () => {
     expect(draft.details.phase).toBe('detailed_design')
     expect(draft.action.cause).toBe(suggestion.cause)
     expect(draft.action.causeSuggested).toBe(true)
+  })
+
+  it('fills in where on site', () => {
+    const draft = applySuggestion(empty, suggestion)
+
+    expect(draft.site.place).toBe('Level 4, door opening in ARK wall')
+    expect(detailSuggestionsOf(suggestion).place).toBe('Level 4, door opening in ARK wall')
+  })
+
+  it('keeps a place the user typed', () => {
+    const typed: ReportDraft = { ...empty, site: { ...empty.site, place: 'Stairwell B' } }
+
+    expect(applySuggestion(typed, suggestion).site.place).toBe('Stairwell B')
+  })
+
+  it('leaves the place empty when nothing is suggested', () => {
+    expect(applySuggestion(empty, placeholderSuggestion).site.place).toBe('')
+    expect(applySuggestion(empty, { ...suggestion, location: undefined }).site.place).toBe('')
   })
 
   it("keeps what the user chose or wrote", () => {
@@ -78,8 +97,16 @@ describe('withoutSuggestion', () => {
 
     expect(draft.details.discipline).toBe('')
     expect(draft.details.phase).toBe('')
+    expect(draft.site.place).toBe('')
     expect(draft.action.cause).toBe('')
     expect(draft.action.causeSuggested).toBe(false)
+  })
+
+  it('keeps a place the user changed', () => {
+    const suggested = applySuggestion(empty, suggestion)
+    const changed: ReportDraft = { ...suggested, site: { ...suggested.site, place: 'Level 4, axis C' } }
+
+    expect(withoutSuggestion(changed, detailSuggestionsOf(suggestion)).site.place).toBe('Level 4, axis C')
   })
 
   it('keeps what the user changed', () => {

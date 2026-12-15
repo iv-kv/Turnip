@@ -1,5 +1,6 @@
-// What the analysis of an image (or later a voice note) suggests, applied to the shared
-// steps: discipline and phase on "Add details", the root cause on "Review and send".
+// What the analysis of an image, voice note or typed text suggests, applied to the shared
+// steps: discipline, phase and where on site on "Add details", the root cause on
+// "Review and send".
 // The rule everywhere: the user's own input is never overwritten, and suggestions that
 // belonged to a previous image can be taken away again.
 
@@ -20,16 +21,21 @@ export const placeholderSuggestion: Suggestion = {
   probability: null,
   consequence: null,
   regulation: null,
+  // No place: a made-up place would look like a real one.
+  location: null,
   cause: placeholderCause,
   solution: null,
   similar_cases: [],
 }
 
-/** The discipline and phase from a suggestion, for the "Suggested" labels on Add details. */
+/** The discipline, phase and place from a suggestion, for the "Suggested" labels on
+ * Add details. */
 export function detailSuggestionsOf(suggestion: Suggestion): DetailSuggestions {
+  const place = suggestion.location?.trim()
   return {
     ...(suggestion.discipline && { discipline: suggestion.discipline }),
     ...(suggestion.phase && { phase: suggestion.phase }),
+    ...(place && { place }),
   }
 }
 
@@ -39,13 +45,15 @@ function causeIsOpen(draft: ReportDraft) {
 }
 
 /**
- * Fills in what the analysis suggests: discipline and phase where nothing is chosen yet,
- * and the root cause while the user hasn't written their own.
+ * Fills in what the analysis suggests: discipline, phase and where on site where nothing
+ * is filled in yet, and the root cause while the user hasn't written their own.
  */
 export function applySuggestion(draft: ReportDraft, suggestion: Suggestion): ReportDraft {
   const cause = suggestion.cause ?? ''
+  const hasOwnPlace = draft.site.place.trim() !== ''
   return {
     ...draft,
+    site: hasOwnPlace ? draft.site : { ...draft.site, place: suggestion.location?.trim() ?? '' },
     details: {
       ...draft.details,
       discipline: draft.details.discipline || suggestion.discipline || '',
@@ -59,13 +67,15 @@ export function applySuggestion(draft: ReportDraft, suggestion: Suggestion): Rep
 
 /**
  * Takes away what an earlier suggestion filled in (e.g. when the image is removed or
- * replaced): discipline and phase that still have the suggested value, and the root cause
- * while it is still the suggestion. What the user chose or wrote stays.
+ * replaced): discipline, phase and place that still have the suggested value, and the
+ * root cause while it is still the suggestion. What the user chose or wrote stays.
  */
 export function withoutSuggestion(draft: ReportDraft, suggested: DetailSuggestions): ReportDraft {
   const { discipline, phase } = draft.details
+  const placeIsSuggested = Boolean(suggested.place) && draft.site.place === suggested.place
   return {
     ...draft,
+    site: placeIsSuggested ? { ...draft.site, place: '' } : draft.site,
     details: {
       ...draft.details,
       discipline: discipline === suggested.discipline ? '' : discipline,

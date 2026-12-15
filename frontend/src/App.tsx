@@ -30,7 +30,7 @@ function App() {
   const [view, setView] = useState<View>('welcome')
   const [aboutReturnView, setAboutReturnView] = useState<AboutReturnView>('welcome')
   const [status, setStatus] = useState(() =>
-    scanCode ? 'Sign in to report a deviation from this QR code.' : '',
+    scanCode ? 'Sign in to submit a case from this QR code.' : '',
   )
   const [user, setUser] = useState<User | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -338,7 +338,7 @@ function App() {
 
         {view === 'about' && (
           <p className="login-intro">
-            Turnip helps construction teams report deviations on site and follow up on
+            Turnip helps construction teams report cases and deviations on site and follow up on
             what was reported. By sharing what they learn, teams can prevent similar
             problems on future projects.
           </p>

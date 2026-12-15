@@ -126,12 +126,24 @@ def update_deviation(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Change the solution and/or status of a case. Only the fields sent are changed.
+    """Change the solution, status and/or case officer of a case. Only the fields sent
+    are changed.
 
     Allowed for the reporter, the case officer and admins; 404 for anyone else.
+    Only admins may change the case officer (403 for others); 404 if that user doesn't exist.
     """
     deviation = find_visible_deviation(db, user, deviation_id, lock=True)
-    for field, value in data.model_dump(exclude_unset=True).items():
+    changes = data.model_dump(exclude_unset=True)
+    if "case_officer_id" in changes:
+        if user.role != UserRole.ADMIN:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only admins can change the case officer",
+            )
+        officer_id = changes["case_officer_id"]
+        if officer_id is not None and db.get(User, officer_id) is None:
+            raise HTTPException(status_code=404, detail="User not found")
+    for field, value in changes.items():
         setattr(deviation, field, value)
     db.commit()
     return load_deviation(db, deviation.id)

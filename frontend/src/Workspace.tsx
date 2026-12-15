@@ -307,7 +307,7 @@ export default function Workspace({
                 >
                   <span className="workspace-document" aria-hidden="true">✎</span>
                   <span className="workspace-card-copy">
-                    <strong>Report a deviation</strong>
+                    <strong>Report a case</strong>
                     <span>Share an issue from the site.</span>
                   </span>
                   <span aria-hidden="true">→</span>

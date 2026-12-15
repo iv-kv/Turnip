@@ -61,7 +61,7 @@ export default function CaseDetailsForm({
   return (
     <>
       <p className="workspace-intro">
-        Tell us where in the project the deviation belongs and how serious it is.
+        Tell us where in the project the case belongs and how serious it is.
       </p>
 
       <form className="image-flow-form" onSubmit={handleSubmit}>
@@ -119,7 +119,12 @@ export default function CaseDetailsForm({
           error={riskError}
         />
 
-        <WhereOnSite value={site} onChange={onSiteChange} suggestions={placeSuggestions} />
+        <WhereOnSite
+          value={site}
+          onChange={onSiteChange}
+          suggestions={placeSuggestions}
+          suggestedPlace={suggestions.place}
+        />
 
         <div className="login-field">
           <label htmlFor="case-regulation">

@@ -4,16 +4,16 @@ export const suggestedSolutions = [
   {
     id: 'meeting',
     title: 'Hold a coordination meeting between the disciplines involved',
-    detail: 'Worked in 6 of 8 similar deviations',
+    detail: 'Worked in 6 of 8 similar cases',
   },
   {
     id: 'revision',
     title: 'Update the drawing and issue a new revision',
-    detail: 'Worked in 4 of 5 similar deviations',
+    detail: 'Worked in 4 of 5 similar cases',
   },
   {
     id: 'clash-check',
     title: 'Run a clash check in the BIM model before the next delivery',
-    detail: 'Worked in 3 of 4 similar deviations',
+    detail: 'Worked in 3 of 4 similar cases',
   },
 ]

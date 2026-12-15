@@ -207,6 +207,7 @@ export default function ReportSteps({
               site={draft.site}
               onSiteChange={(site) => update({ site })}
               placeSuggestions={placeSuggestions}
+              suggestions={suggestions}
               onNext={() => onStepChange('action')}
             />
           )}

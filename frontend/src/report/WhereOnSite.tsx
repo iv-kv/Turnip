@@ -9,6 +9,8 @@ type WhereOnSiteProps = {
   onChange: (value: SitePlace) => void
   /** Places from earlier reports on the same project, offered while typing. */
   suggestions: string[]
+  /** The place the analysis suggested: shows "Suggested" while the field still has it. */
+  suggestedPlace?: string
 }
 
 function gpsMessage(error: GeolocationPositionError) {
@@ -27,7 +29,12 @@ function gpsMessage(error: GeolocationPositionError) {
  * reports on the project as suggestions), the GPS position, and a placeholder for
  * pinpointing the place in the BIM model (not built yet).
  */
-export default function WhereOnSite({ value, onChange, suggestions }: WhereOnSiteProps) {
+export default function WhereOnSite({
+  value,
+  onChange,
+  suggestions,
+  suggestedPlace,
+}: WhereOnSiteProps) {
   const [gps, setGps] = useState<GpsState>({ kind: 'idle' })
   // False after the step closes, so a late GPS answer is ignored.
   const isOpen = useRef(true)
@@ -45,6 +52,7 @@ export default function WhereOnSite({ value, onChange, suggestions }: WhereOnSit
   }, [])
 
   const hasPosition = value.latitude !== null && value.longitude !== null
+  const placeSuggested = Boolean(suggestedPlace) && value.place === suggestedPlace
 
   function addGpsPosition() {
     if (!('geolocation' in navigator)) {
@@ -75,6 +83,7 @@ export default function WhereOnSite({ value, onChange, suggestions }: WhereOnSit
     <fieldset className="where-on-site">
       <legend>
         Where on site <span className="field-optional">(optional)</span>
+        {placeSuggested && <span className="image-flow-suggested">Suggested</span>}
       </legend>
 
       <div className="login-field">
