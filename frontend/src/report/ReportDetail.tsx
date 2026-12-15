@@ -144,7 +144,7 @@ export default function ReportDetail({
           <div className="report-detail-photos">
             {photos.map((photo, index) => (
               <a key={photo.id} href={photo.url} target="_blank" rel="noreferrer">
-                <img src={photo.url} alt={`Image ${index + 1} of the deviation`} />
+                <img src={photo.url} alt={`Image ${index + 1} of the case`} />
               </a>
             ))}
           </div>
@@ -232,7 +232,7 @@ export default function ReportDetail({
           <form className="report-solution-form" onSubmit={handleSaveSolution}>
             <fieldset className="report-solution-options">
               <legend>Choose the solution you will try</legend>
-              <p className="report-detail-empty">Suggestions from similar deviations.</p>
+              <p className="report-detail-empty">Suggestions from similar cases.</p>
 
               {suggestedSolutions.map((item) => (
                 <label className="report-solution-option" key={item.id}>

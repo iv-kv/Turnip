@@ -520,7 +520,7 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
           <h1 id="home-title" ref={headingRef} tabIndex={-1}>
             Hi, {firstName}
           </h1>
-          <p className="workspace-intro">Report design deviations and follow them up.</p>
+          <p className="workspace-intro">Report design cases and follow them up.</p>
 
           <div className="home-columns">
             <button
@@ -535,7 +535,7 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
                 </svg>
               </span>
               <span className="workspace-card-copy">
-                <strong>New deviation</strong>
+                <strong>New case</strong>
                 <span>
                   Add an image, a voice note or a description, and Turnip fills in the details.
                 </span>
@@ -621,7 +621,7 @@ export default function Home({ user, onSignOut, onOpenLegacy }: HomeProps) {
               )}
               {reports.kind === 'loaded' && all.length === 0 && (
                 <p className="workspace-report-empty" role="status">
-                  No reports yet. Your first one starts with "New deviation".
+                  No reports yet. Your first one starts with "New case".
                 </p>
               )}
               <ReportList

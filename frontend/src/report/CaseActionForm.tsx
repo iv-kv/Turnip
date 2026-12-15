@@ -76,7 +76,7 @@ export default function CaseActionForm({
   return (
     <>
       <p className="workspace-intro">
-        Check the root cause and choose who will follow up the deviation.
+        Check the root cause and choose who will follow up the case.
       </p>
 
       <form className="image-flow-form" onSubmit={handleSubmit}>
@@ -91,7 +91,7 @@ export default function CaseActionForm({
             id="case-root-cause"
             type="text"
             maxLength={500}
-            placeholder="What caused the deviation?"
+            placeholder="What caused it?"
             value={value.cause}
             onChange={(event) =>
               // Edited: it's the user's own cause now, so the question below is no longer needed.
