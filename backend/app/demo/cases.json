@@ -7,6 +7,7 @@
     "category": "design",
     "discipline": "RIV",
     "source_discipline": "HVAC and plumbing",
+    "location": "Basement, cold water supply run",
     "phase": "construction",
     "probability": 2,
     "consequence": 2,
@@ -28,7 +29,8 @@
       "consequence",
       "cause",
       "solution",
-      "source"
+      "source",
+      "location"
     ]
   },
   {
@@ -39,6 +41,7 @@
     "category": "design",
     "discipline": "RIV",
     "source_discipline": "HVAC and plumbing",
+    "location": "Shared kitchens, combi steamer positions",
     "phase": "construction",
     "probability": 2,
     "consequence": 2,
@@ -60,7 +63,8 @@
       "consequence",
       "cause",
       "solution",
-      "source"
+      "source",
+      "location"
     ]
   },
   {
@@ -71,6 +75,7 @@
     "category": "design",
     "discipline": "RIB",
     "source_discipline": "Structural engineering",
+    "location": null,
     "phase": "construction",
     "probability": 2,
     "consequence": 3,
@@ -102,6 +107,7 @@
     "category": "design",
     "discipline": "RIE",
     "source_discipline": "Electrical engineering and automation",
+    "location": "Outdoor taps and wet rooms, buildings B3/B4",
     "phase": "construction",
     "probability": 3,
     "consequence": 2,
@@ -122,7 +128,8 @@
       "probability",
       "consequence",
       "solution",
-      "source"
+      "source",
+      "location"
     ]
   },
   {
@@ -133,6 +140,7 @@
     "category": "design",
     "discipline": "ARK",
     "source_discipline": "Architecture",
+    "location": "Level 1, door to waste room (Street 107 2)",
     "phase": "construction",
     "probability": 2,
     "consequence": 2,
@@ -153,7 +161,8 @@
       "probability",
       "consequence",
       "solution",
-      "source"
+      "source",
+      "location"
     ]
   },
   {
@@ -164,6 +173,7 @@
     "category": "design",
     "discipline": "RIE",
     "source_discipline": "Electrical engineering and automation",
+    "location": null,
     "phase": "construction",
     "probability": 2,
     "consequence": 3,
@@ -195,6 +205,7 @@
     "category": "design",
     "discipline": "RIBr",
     "source_discipline": "Fire safety",
+    "location": "Escape routes, tunnel",
     "phase": "construction",
     "probability": 1,
     "consequence": 2,
@@ -214,7 +225,8 @@
       "phase",
       "probability",
       "consequence",
-      "source"
+      "source",
+      "location"
     ]
   },
   {
@@ -225,6 +237,7 @@
     "category": "design",
     "discipline": "RIB",
     "source_discipline": "Structural engineering",
+    "location": "Location 203, southern tunnel portal",
     "phase": "detailed_design",
     "probability": 2,
     "consequence": 2,
@@ -245,7 +258,8 @@
       "probability",
       "consequence",
       "solution",
-      "source"
+      "source",
+      "location"
     ]
   },
   {
@@ -256,6 +270,7 @@
     "category": "design",
     "discipline": "other",
     "source_discipline": "Roads and streets",
+    "location": "Location 306",
     "phase": "detailed_design",
     "probability": 2,
     "consequence": 1,
@@ -275,7 +290,8 @@
       "phase",
       "probability",
       "consequence",
-      "source"
+      "source",
+      "location"
     ]
   },
   {
@@ -286,6 +302,7 @@
     "category": "design",
     "discipline": "other",
     "source_discipline": "BIM",
+    "location": "Tunnel 101",
     "phase": "detailed_design",
     "probability": 3,
     "consequence": 2,
@@ -306,7 +323,8 @@
       "probability",
       "consequence",
       "cause",
-      "source"
+      "source",
+      "location"
     ]
   },
   {
@@ -317,6 +335,7 @@
     "category": "process",
     "discipline": "RIG",
     "source_discipline": "Geotechnics",
+    "location": null,
     "phase": "detailed_design",
     "probability": 3,
     "consequence": 1,
@@ -349,6 +368,7 @@
     "category": "process",
     "discipline": "RIAku",
     "source_discipline": "Acoustics",
+    "location": null,
     "phase": "detailed_design",
     "probability": 1,
     "consequence": 2,
@@ -381,6 +401,7 @@
     "category": "commercial",
     "discipline": "other",
     "source_discipline": null,
+    "location": null,
     "phase": "detailed_design",
     "probability": 1,
     "consequence": 3,
@@ -412,6 +433,7 @@
     "category": "it",
     "discipline": "RIE",
     "source_discipline": "Electrical engineering and automation",
+    "location": null,
     "phase": "construction",
     "probability": 1,
     "consequence": 2,
@@ -443,6 +465,7 @@
     "category": "hse",
     "discipline": "other",
     "source_discipline": "Water/wastewater and technical infrastructure",
+    "location": null,
     "phase": "construction",
     "probability": 1,
     "consequence": 3,
@@ -475,6 +498,7 @@
     "category": "design",
     "discipline": "other",
     "source_discipline": "Landscape architecture",
+    "location": "Main entrance, tactile guidance line",
     "phase": "detailed_design",
     "probability": 2,
     "consequence": 2,
@@ -503,7 +527,8 @@
       "solution",
       "status",
       "description",
-      "source"
+      "source",
+      "location"
     ]
   },
   {
@@ -514,6 +539,7 @@
     "category": "design",
     "discipline": "RIV",
     "source_discipline": "HVAC and plumbing",
+    "location": "Level 4, door opening in ARK wall",
     "phase": "detailed_design",
     "probability": 3,
     "consequence": 2,
@@ -543,7 +569,8 @@
       "solution",
       "status",
       "description",
-      "source"
+      "source",
+      "location"
     ]
   },
   {
@@ -554,6 +581,7 @@
     "category": "design",
     "discipline": "ARK",
     "source_discipline": "Architecture",
+    "location": "Balconies, Location 408",
     "phase": "preliminary_design",
     "probability": 2,
     "consequence": 3,
@@ -584,7 +612,8 @@
       "solution",
       "status",
       "description",
-      "source"
+      "source",
+      "location"
     ]
   },
   {
@@ -595,6 +624,7 @@
     "category": "design",
     "discipline": "RIE",
     "source_discipline": "Electrical engineering and automation",
+    "location": "Central core, void above suspended ceiling",
     "phase": "detailed_design",
     "probability": 2,
     "consequence": 3,
@@ -628,7 +658,8 @@
       "solution",
       "status",
       "description",
-      "source"
+      "source",
+      "location"
     ]
   },
   {
@@ -639,6 +670,7 @@
     "category": "design",
     "discipline": "RIB",
     "source_discipline": null,
+    "location": "Level 4 slab, below the plant room",
     "phase": "detailed_design",
     "probability": 2,
     "consequence": 3,

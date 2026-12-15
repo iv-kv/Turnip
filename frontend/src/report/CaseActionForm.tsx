@@ -87,9 +87,9 @@ export default function CaseActionForm({
             Root cause
             {value.causeSuggested && <span className="image-flow-suggested">Suggested</span>}
           </label>
-          <input
+          <textarea
             id="case-root-cause"
-            type="text"
+            rows={3}
             maxLength={500}
             placeholder="What caused it?"
             value={value.cause}

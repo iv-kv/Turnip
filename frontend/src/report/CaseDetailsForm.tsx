@@ -119,7 +119,12 @@ export default function CaseDetailsForm({
           error={riskError}
         />
 
-        <WhereOnSite value={site} onChange={onSiteChange} suggestions={placeSuggestions} />
+        <WhereOnSite
+          value={site}
+          onChange={onSiteChange}
+          suggestions={placeSuggestions}
+          suggestedPlace={suggestions.place}
+        />
 
         <div className="login-field">
           <label htmlFor="case-regulation">

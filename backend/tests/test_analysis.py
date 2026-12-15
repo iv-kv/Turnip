@@ -28,6 +28,7 @@ def test_a_sample_image_gives_its_demo_case(ola):
     assert suggestion["discipline"] == case["discipline"]
     assert suggestion["cause"] == case["cause"]
     assert suggestion["solution"] == case["solution"]
+    assert suggestion["location"] == case["location"]
 
 
 def test_any_other_image_gives_no_suggestion(ola):
@@ -47,6 +48,7 @@ def test_a_voice_script_gives_its_demo_case(ola):
 
     assert response.status_code == 200
     assert response.json()["title"] == SLAB["title"]
+    assert response.json()["location"] == SLAB["location"]
 
 
 def test_one_keyword_or_part_of_a_word_is_not_enough(ola):

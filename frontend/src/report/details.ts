@@ -4,9 +4,12 @@
 
 import type { CaseDetails, RiskLevel } from './options'
 
-/** Values the system suggests (e.g. from image analysis). The design details form shows a
+/** Values the system suggests (e.g. from image analysis). "Add details" shows a
  * "Suggested" label on a field while it still has the suggested value. */
-export type DetailSuggestions = Partial<Pick<CaseDetails, 'discipline' | 'phase'>>
+export type DetailSuggestions = Partial<Pick<CaseDetails, 'discipline' | 'phase'>> & {
+  /** Where on site, in words. */
+  place?: string
+}
 
 // ---------------------------------------------------------------------------------------
 // General details: the step for all categories except design deviations

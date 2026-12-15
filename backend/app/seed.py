@@ -196,6 +196,7 @@ def seed_demo_cases(db: Session) -> int:
                 title=case["title"],
                 description=case["description"],
                 additional_note=case.get("additional_note"),
+                location=case.get("location"),
                 project=rng.choice(projects),
                 reporter=reporter,
                 case_officer=case_officer,

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import type { GeneralDetails } from './details'
+import type { DetailSuggestions, GeneralDetails } from './details'
 import type { SitePlace } from './location'
 import UrgencyPicker from './UrgencyPicker'
 import WhereOnSite from './WhereOnSite'
@@ -14,6 +14,8 @@ type GeneralDetailsFormProps = {
   site: SitePlace
   onSiteChange: (site: SitePlace) => void
   placeSuggestions: string[]
+  /** What the analysis suggested; here only the place is used. */
+  suggestions?: DetailSuggestions
 }
 
 /**
@@ -28,6 +30,7 @@ export default function GeneralDetailsForm({
   site,
   onSiteChange,
   placeSuggestions,
+  suggestions = {},
 }: GeneralDetailsFormProps) {
   const [riskError, setRiskError] = useState('')
 
@@ -60,7 +63,12 @@ export default function GeneralDetailsForm({
           error={riskError}
         />
 
-        <WhereOnSite value={site} onChange={onSiteChange} suggestions={placeSuggestions} />
+        <WhereOnSite
+          value={site}
+          onChange={onSiteChange}
+          suggestions={placeSuggestions}
+          suggestedPlace={suggestions.place}
+        />
 
         <div className="login-field">
           <label htmlFor="general-details-note">

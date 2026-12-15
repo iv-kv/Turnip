@@ -179,12 +179,15 @@ class DeviationCreate(BaseModel):
 
 class DeviationUpdate(BaseModel):
     """What PATCH /api/deviations/{id} may change. Leave a field out to keep it;
-    send "" or null as solution to remove it."""
+    send "" or null as solution to remove it.
+
+    case_officer_id: admins only. null removes the case officer."""
 
     model_config = ConfigDict(extra="forbid")
 
     solution: str | None = Field(default=None, max_length=500)
     status: CaseStatus | None = None
+    case_officer_id: int | None = None
 
     @field_validator("solution")
     @classmethod
@@ -270,6 +273,8 @@ class Suggestion(BaseModel):
     probability: int | None
     consequence: int | None
     regulation: str | None
+    # Where on site, in words, e.g. "Level 4, door opening in ARK wall".
+    location: str | None = None
     cause: str | None
     solution: str | None
     similar_cases: list[SimilarCase]

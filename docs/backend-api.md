@@ -56,7 +56,7 @@ spread across them (one without a location).
 | Role | Can do |
 |---|---|
 | `engineer` | Report deviations, see **only their own** deviations, see projects |
-| `admin` | Everything an engineer can, plus see **all** deviations and the user list |
+| `admin` | Everything an engineer can, plus see **all** deviations, change any case's case officer, and the user list |
 
 ## Endpoints
 
@@ -72,6 +72,8 @@ spread across them (one without a location).
 | `GET /api/deviations` | signed in | Newest first. Optional filters `?project_id=` and `?reporter_id=` (admins). Engineers always get only their own. |
 | `GET /api/deviations/{id}` | signed in | One deviation. 404 if missing or (for engineers) not theirs. |
 | `POST /api/deviations` | signed in | Report a deviation (body below). 201 → the new deviation. The reporter is the signed-in user. |
+| `PATCH /api/deviations/{id}` | reporter, case officer or admin | Change `solution` and/or `status`. Admins can also send `case_officer_id` (a user id, or `null` to remove the case officer); 403 for others. |
+| `POST /api/analysis/image`, `POST /api/analysis/text` | signed in | Suggestions for a new case (title, category, discipline, phase, `location`, cause, …), or `null`. Placeholder: only recognises the demo cases. |
 | `POST /api/deviations/{id}/attachments` | reporter or admin | Upload a photo or voice note (see below). 201 → the attachment. |
 | `GET /api/attachments/{id}/file` | reporter or admin | The file itself. Use as `<img src>` / `<audio src>`. |
 | `DELETE /api/attachments/{id}` | reporter or admin | Remove a photo or voice note. 204. |
