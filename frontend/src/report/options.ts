@@ -55,7 +55,7 @@ export const urgencyOptions: { value: Urgency; label: string; hint: string }[] =
   {
     value: 'stop',
     label: 'Stop & escalate',
-    hint: 'Unsafe to continue. Needs a supervisor right away.',
+    hint: 'Unsafe to continue. Inform supervisor right away.',
   },
 ]
 
