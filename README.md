@@ -1,7 +1,7 @@
 # Turnip
 
-Turnip webapp lets construction engineers report deviations from the building site on their
-phone, in as few clicks as possible. School project for Agile PRO203.
+Turnip webapp lets design engineers report deviations from the office using a simple app,
+in as few clicks as possible. School project for Agile PRO203.
 
 **Stack:** React + TypeScript + Vite (`frontend/`), FastAPI + PostgreSQL (`backend/`),
 RustFS for photos and voice notes.
