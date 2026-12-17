@@ -15,6 +15,25 @@ docker compose up --build
 - App: http://localhost:5173
 - API docs: http://localhost:8000/docs
 
+## Live demo
+
+- App: https://13-48-183-229.sslip.io (server IP: `13.48.183.229`)
+- The server may be switched off between demos to save hosting credit. If the page doesn't
+  load, ask the repo owner to start it.
+
+**Demo accounts.** They all share one password, which is not in the repo; ask the repo owner.
+
+| Email | Role |
+|---|---|
+| `kari@turnip.test` | Admin |
+| `ola@turnip.test` | Engineer |
+| `ingrid@turnip.test` | Engineer |
+| `lars@turnip.test` | Engineer |
+| `sofie@turnip.test` | Engineer |
+| `emil@turnip.test` | Engineer |
+| `aleksandra@turnip.test` | Engineer |
+| `markus@turnip.test` | Engineer |
+
 ## Tests
 
 CI runs both on every pull request.
